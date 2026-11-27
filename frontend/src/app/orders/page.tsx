@@ -11,7 +11,11 @@ type Props = {
 export default async function MyOrdersPage({ searchParams }: Props) {
   const { page } = await searchParams;
 
-  const currentPage = typeof page === "string" ? Number(page) : 1;
+  const requestedPage = typeof page === "string" ? Number(page) : 1;
+  const currentPage =
+    Number.isSafeInteger(requestedPage) && requestedPage > 0
+      ? requestedPage
+      : 1;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
