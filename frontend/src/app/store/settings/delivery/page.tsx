@@ -1,3 +1,4 @@
+import DeliverySettings from "@/components/store/DeliverySettings";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -16,7 +17,14 @@ export default function DeliverySettingsPage() {
         </h1>
       </header>
 
-      {/* Need to implement Delivery Settings component */}
+      {/* currently, i am only changing for one store */}
+      {storeId ? (
+        <DeliverySettings storeId={storeId} currency={currency} />
+      ) : (
+        <p role="alert" className="mt-6 text-sm text-[#a32135]">
+          The storefront store id has not been configured.
+        </p>
+      )}
     </div>
   );
 }
