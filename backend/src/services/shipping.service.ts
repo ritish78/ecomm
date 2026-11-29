@@ -135,3 +135,19 @@ export const getStoreShippingQuoteService = async (storeId: string, currentUserI
     { isolationLevel: "repeatable read" },
   );
 };
+
+export const getStoreShippingSettingsForManagementService = async (storeId: string) => {
+  const storeFromDatabase = await findStoreShippingSettings(storeId);
+
+  if (!storeFromDatabase) {
+    throw new NotFoundError("Store not found!");
+  }
+
+  //we are returning this so that the store owner can see it to update the
+  //shipping fee and free shipping threshold
+  return {
+    storeId: storeFromDatabase.storeId,
+    shippingFee: storeFromDatabase.shippingFee,
+    freeShippingThreshold: storeFromDatabase.freeShippingThreshold,
+  };
+};

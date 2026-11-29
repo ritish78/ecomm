@@ -4,6 +4,7 @@ import { AuthError, BadRequestError } from "../utils/error";
 import {
   getStoreShippingQuoteService,
   getStoreShippingService,
+  getStoreShippingSettingsForManagementService,
   updateStoreShippingSettingService,
 } from "../services/shipping.service";
 import { updateProductVariantShippingFeeSchema, updateStoreShippingSchema } from "../schema/shipping.schema";
@@ -136,3 +137,36 @@ export const updateProductVariantShippingFeeController = async (req: Request, re
         next(error);
     }
 }
+
+/**
+ * @route                   /api/v1/stores/:storeId/shipping-settings/management
+ * @method                  GET
+ * @description             Get the store's delivery fee and free shipping threshold for management
+ * @access                  store:edit
+ */
+export const getStoreShippingSettingsForManagementController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const currentUserId = req.user?.id;
+    const storeId = req.params.storeId as string;
+
+    if (!currentUserId) {
+      throw new AuthError("Not logged in! Please login to continue!");
+    }
+
+    if (!storeId || !isUuid(storeId)) {
+      throw new BadRequestError("Please provide correct store id!");
+    }
+
+    const shippingSettings = await getStoreShippingSettingsForManagementService(storeId);
+
+    res.set("Cache-Control", "private, no-store");
+
+    return res.status(200).send({ message: "Retrieved store shipping info successfully!", shippingSettings });
+  } catch (error) {
+    next(error);
+  }
+};

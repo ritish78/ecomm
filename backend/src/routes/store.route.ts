@@ -37,6 +37,7 @@ import {
 import {
   getStoreShippingQuoteController,
   getStoreShippingSettingsController,
+  getStoreShippingSettingsForManagementController,
   updateProductVariantShippingFeeController,
   updateStoreShippingSettingsController,
 } from "../controller/shipping.controller";
@@ -196,6 +197,13 @@ router.get(
   authenticate,
   requirePermission("store_orders:view"),
   getStoreOrderByIdController,
+);
+
+router.get(
+  "/:storeId/shipping-settings/management",
+  authenticate,
+  requirePermission("store:edit"),
+  getStoreShippingSettingsForManagementController,
 );
 
 export default router;
