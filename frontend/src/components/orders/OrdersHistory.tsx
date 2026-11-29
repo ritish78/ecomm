@@ -1,8 +1,11 @@
 "use client";
 
+import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/authStore";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import Button from "../ui/Button";
+import Link from "next/link";
 
 type Props = {
   page: number;
@@ -39,14 +42,16 @@ export default function OrderHistory(props: Props) {
     );
   }
 
-  //   Now, need to create Order List component
+  return (
+    <OrderList key={`${currentUserId ?? "guest"}-${props.page}`} {...props} />
+  );
 }
 
 function OrderList({ page, currency }: Props) {
   const router = useRouter();
 
   const [orders, setOrders] = useState<OrdersPage | null>(null);
-  const [error, setErrors] = useState("");
+  const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -54,7 +59,185 @@ function OrderList({ page, currency }: Props) {
 
     async function loadOrders() {
       try {
-      } catch (error) {}
+        const response = await apiFetch(
+          `/api/v1/orders?page=${page}&limit=10`,
+          { signal: controller.signal, cache: "no-store" }
+        );
+
+        if (controller.signal.aborted) return;
+
+        if (response.status === 401) {
+          const returnUrl = page === 1 ? "/orders" : `/orders?page=${page}`;
+
+          router.replace(`/login?redirect=${encodeURIComponent(returnUrl)}`);
+
+          return;
+        }
+
+        const result: OrdersResponse | null = await response
+          .json()
+          .catch(() => null);
+
+        if (!response.ok) {
+          throw new Error(result?.message || "Could not load your orders!");
+        }
+
+        if (
+          !Array.isArray(result?.data) ||
+          typeof result.hasMore !== "boolean"
+        ) {
+          throw new Error("Could not read your order history.");
+        }
+
+        if (!controller.signal.aborted) {
+          setOrders({
+            data: result.data,
+            hasMore: result.hasMore,
+          });
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Could not load your orders."
+          );
+        }
+      }
     }
-  }, []);
+
+    void loadOrders();
+
+    return () => controller.abort();
+  }, [page, attempt, router]);
+
+  if (error) {
+    return (
+      <section className="mt-6 rounded-[22px] border border-(--brand-border) bg-white p-6">
+        <p role="alert" className="mb-4 text-sm text-[#a32135]">
+          {error}
+        </p>
+
+        <Button
+          type="button"
+          onClick={() => {
+            setError("");
+            setAttempt((previous) => previous + 1);
+          }}
+        >
+          Try again
+        </Button>
+      </section>
+    );
+  }
+
+  if (!orders) {
+    return (
+      <p role="status" className="py-6">
+        Loading your orders.
+      </p>
+    );
+  }
+
+  const money = new Intl.NumberFormat("en-AU", {
+    style: "currency",
+    currency,
+    currencyDisplay: "code",
+  });
+
+  const date = new Intl.DateTimeFormat("en-AU", {
+    dateStyle: "medium",
+  });
+
+  return (
+    <div className="mt-6">
+      {orders.data.length === 0 ? (
+        <section className="rounded-[22px] border border-(--brand-border) bg-white p-6">
+          <h2 className="font-display text-2xl font-[650]">
+            {page === 1
+              ? "You have not placed an order yet."
+              : "No orders on this page."}
+          </h2>
+
+          <Link
+            href={page === 1 ? "/" : "/orders"}
+            className="mt-4 inline-block font-semibold underline underline-offset-4"
+          >
+            {page === 1 ? "Browse groceries" : "Back to first page"}
+          </Link>
+        </section>
+      ) : (
+        <ul className="grid gap-4">
+          {orders.data.map((order) => (
+            <li
+              key={order.id}
+              className="rounded-[22px] border border-(--brand-border) bg-white p-5 sm:p-6"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                {/* currently, we are going to display the name of the store in the title of the order
+                if we have many stores selling on our website then it will make sense
+                but, currently I am only using it for one store so, I am seeing the same
+                store name again and again. */}
+                <h2 className="min-w-0 font-display text-2xl font-[650] wrap-anywhere">
+                  {order.storeName}
+                </h2>
+                <time
+                  dateTime={order.createdAt}
+                  className="text-sm text-(--brand-muted)"
+                >
+                  {date.format(new Date(order.createdAt))}
+                </time>
+              </div>
+
+              <p className="mt-2 text-sm">
+                Order status: <span className="capitalize">{order.status}</span>
+                {" - "}
+                Payment:{" "}
+                <span className="capitalize">{order.paymentStatus}</span>
+              </p>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-(--brand-border) pt-4">
+                <strong>Total {money.format(Number(order.total))}</strong>
+
+                <Link
+                  href={`/orders/${encodeURIComponent(order.id)}`}
+                  className="text-sm font-semibold underline underline-offset-4"
+                >
+                  View order
+                  <span className="sr-only"> {order.id}</span>
+                </Link>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {(page > 1 || orders.hasMore) && (
+        <nav
+          aria-label="Order history pages"
+          className="mt-6 flex items-center justify-center gap-5 text-sm"
+        >
+          {page > 1 && (
+            <Link
+              href={`/orders?page=${page - 1}`}
+              className="font-semibold underline"
+            >
+              Previous
+            </Link>
+          )}
+
+          <span aria-current="page">Page {page}</span>
+
+          {orders.hasMore && (
+            <Link
+              href={`/orders?page=${page + 1}`}
+              className="font-semibold underline"
+            >
+              Next
+            </Link>
+          )}
+        </nav>
+      )}
+    </div>
+  );
 }

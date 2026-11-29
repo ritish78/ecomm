@@ -1,3 +1,4 @@
+import OrderHistory from "@/components/orders/OrdersHistory";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -24,7 +25,11 @@ export default async function MyOrdersPage({ searchParams }: Props) {
           My orders
         </h1>
       </header>
-      {/* Need to implement Order History component */}
+
+      <OrderHistory
+        page={currentPage}
+        currency={process.env.STORE_CURRENCY || "AUD"}
+      />
     </div>
   );
 }

@@ -257,6 +257,12 @@ function ConfirmationComponent({ orderId, currency }: Props) {
       </section>
 
       <Link
+        href="/orders"
+        className="mt-6 mr-5 inline-block text-sm font-semibold underline underline-offset-4"
+      >
+        View all orders
+      </Link>
+      <Link
         href="/cart"
         className="mt-6 inline-block text-sm font-semibold underline underline-offset-4"
       >
