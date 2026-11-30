@@ -5,6 +5,7 @@ import Button from "../ui/Button";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { ArrowRightIcon } from "@radix-ui/react-icons";
 
 type Props = {
   storeId: string;
@@ -319,8 +320,16 @@ function DeliverySettingsForm({ storeId, currency }: Props) {
         </p>
 
         <div>
-          <Button type="submit" disabled={isSaving}>
+          <Button
+            type="submit"
+            disabled={isSaving}
+            className="tracking-wide group"
+          >
             {isSaving ? "Saving" : "Save settings"}
+            <ArrowRightIcon
+              className="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none"
+              aria-hidden="true"
+            />
           </Button>
         </div>
       </fieldset>
