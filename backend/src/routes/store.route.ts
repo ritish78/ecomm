@@ -206,4 +206,8 @@ router.get(
   getStoreShippingSettingsForManagementController,
 );
 
+router.head("/:storeId/orders-access", authenticate, requirePermission("store_orders:view"), (_req, res) => {
+  res.set("Cache-Control", "private, no-store").sendStatus(204);
+});
+
 export default router;
