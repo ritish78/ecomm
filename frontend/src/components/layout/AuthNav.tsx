@@ -3,12 +3,19 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { PersonIcon, ExitIcon, ReaderIcon } from "@radix-ui/react-icons";
+import {
+  PersonIcon,
+  ExitIcon,
+  ReaderIcon,
+  ArchiveIcon,
+} from "@radix-ui/react-icons";
 
 import { useAuthStore } from "@/store/authStore";
 import Button from "../ui/Button";
+import { useEffect, useState } from "react";
+import { apiFetch } from "@/lib/api";
 
-export function AuthNav() {
+export function AuthNav({ storeId }: { storeId?: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, clearAuth, isRestoring } = useAuthStore();
@@ -119,6 +126,12 @@ export function AuthNav() {
             My orders
           </span>
         </Link>
+        {!isRestoring && storeId && (
+          <DeliverySettingsLink
+            key={`${user.id}-${storeId}`}
+            storeId={storeId}
+          />
+        )}
 
         <Button
           type="button"
@@ -131,5 +144,56 @@ export function AuthNav() {
         </Button>
       </div>
     </details>
+  );
+}
+
+function DeliverySettingsLink({ storeId }: { storeId: string }) {
+  const [canManageDelivery, setCanManageDelivery] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function checkPermission() {
+      try {
+        const response = await apiFetch(
+          `/api/v1/stores/${encodeURIComponent(storeId)}/shipping-settings/management`,
+          {
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+
+        if (!controller.signal.aborted) {
+          setCanManageDelivery(response.ok);
+        }
+      } catch {
+        //we only show the link when the backend confirms the user has permission
+        if (!controller.signal.aborted) {
+          setCanManageDelivery(false);
+        }
+      }
+    }
+
+    void checkPermission();
+
+    return () => controller.abort();
+  }, [storeId]);
+
+  if (!canManageDelivery) return null;
+
+  return (
+    <Link
+      href="/store/settings/delivery"
+      className="store-nav-link"
+      onClick={(event) => {
+        const menu = event.currentTarget.closest("details");
+        if (menu) menu.open = false;
+      }}
+    >
+      <span className="flex items-center gap-2">
+        <ArchiveIcon className="h-4 w-4" aria-hidden="true" />
+        Delivery settings
+      </span>
+    </Link>
   );
 }

@@ -49,7 +49,7 @@ export default function SiteHeader() {
           </div>
 
           <div className="store-header-actions">
-            <AuthNav />
+            <AuthNav storeId={process.env.STOREFRONT_STORE_ID} />
 
             {/* the cart page will be connected with the shopping flow */}
             <Link
