@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Button from "../ui/Button";
 import Link from "next/link";
+import getOrderPaths from "@/lib/orderPaths";
 
 type Props = {
   page: number;
   currency: string;
+  storeId?: string;
 };
 
 type OrderSummary = {
@@ -43,12 +45,16 @@ export default function OrderHistory(props: Props) {
   }
 
   return (
-    <OrderList key={`${currentUserId ?? "guest"}-${props.page}`} {...props} />
+    <OrderList
+      key={`${currentUserId ?? "guest"}-${props.storeId ?? "customer"}-${props.page}`}
+      {...props}
+    />
   );
 }
 
-function OrderList({ page, currency }: Props) {
+function OrderList({ page, currency, storeId }: Props) {
   const router = useRouter();
+  const { apiPath, pagePath } = getOrderPaths();
 
   const [orders, setOrders] = useState<OrdersPage | null>(null);
   const [error, setError] = useState("");
@@ -59,19 +65,26 @@ function OrderList({ page, currency }: Props) {
 
     async function loadOrders() {
       try {
-        const response = await apiFetch(
-          `/api/v1/orders?page=${page}&limit=10`,
-          { signal: controller.signal, cache: "no-store" }
-        );
+        const response = await apiFetch(`${apiPath}?page=${page}&limit=10`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
 
         if (controller.signal.aborted) return;
 
         if (response.status === 401) {
-          const returnUrl = page === 1 ? "/orders" : `/orders?page=${page}`;
+          const returnUrl = page === 1 ? pagePath : `${pagePath}?page=${page}`;
 
           router.replace(`/login?redirect=${encodeURIComponent(returnUrl)}`);
 
           return;
+        }
+
+        //in case the user requestes to view the store orders
+        if (response.status === 403) {
+          throw new Error(
+            "You do not have permission to view the store orders!"
+          );
         }
 
         const result: OrdersResponse | null = await response
@@ -109,7 +122,7 @@ function OrderList({ page, currency }: Props) {
     void loadOrders();
 
     return () => controller.abort();
-  }, [page, attempt, router]);
+  }, [page, attempt, router, apiPath, pagePath]);
 
   if (error) {
     return (
@@ -155,12 +168,14 @@ function OrderList({ page, currency }: Props) {
         <section className="rounded-[22px] border border-(--brand-border) bg-white p-6">
           <h2 className="font-display text-2xl font-[650]">
             {page === 1
-              ? "You have not placed an order yet."
+              ? storeId
+                ? "No orders have been placed with this store yet."
+                : "You have not placed an order yet."
               : "No orders on this page."}
           </h2>
 
           <Link
-            href={page === 1 ? "/" : "/orders"}
+            href={page === 1 ? "/" : pagePath}
             className="mt-4 inline-block font-semibold underline underline-offset-4"
           >
             {page === 1 ? "Browse groceries" : "Back to first page"}
@@ -179,7 +194,9 @@ function OrderList({ page, currency }: Props) {
                 but, currently I am only using it for one store so, I am seeing the same
                 store name again and again. */}
                 <h2 className="min-w-0 font-display text-2xl font-[650] wrap-anywhere">
-                  {order.storeName}
+                  {storeId
+                    ? `Order #${order.id.slice(0, 8).toUpperCase()}`
+                    : order.storeName}
                 </h2>
                 <time
                   dateTime={order.createdAt}
@@ -200,7 +217,7 @@ function OrderList({ page, currency }: Props) {
                 <strong>Total {money.format(Number(order.total))}</strong>
 
                 <Link
-                  href={`/orders/${encodeURIComponent(order.id)}`}
+                  href={`${pagePath}/${encodeURIComponent(order.id)}`}
                   className="text-sm font-semibold underline underline-offset-4"
                 >
                   View order
@@ -219,7 +236,7 @@ function OrderList({ page, currency }: Props) {
         >
           {page > 1 && (
             <Link
-              href={`/orders?page=${page - 1}`}
+              href={`${pagePath}?page=${page - 1}`}
               className="font-semibold underline"
             >
               Previous
@@ -230,7 +247,7 @@ function OrderList({ page, currency }: Props) {
 
           {orders.hasMore && (
             <Link
-              href={`/orders?page=${page + 1}`}
+              href={`${pagePath}?page=${page + 1}`}
               className="font-semibold underline"
             >
               Next

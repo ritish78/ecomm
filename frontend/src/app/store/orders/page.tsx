@@ -38,7 +38,7 @@ export default async function StoreOrdersPage({ searchParams }: Props) {
         </h1>
       </header>
 
-      {/* Need to modify OrderHistory component to optionally accept storeId and use it to fetch the order history */}
+      <OrderHistory storeId={storeId} page={currentPage} currency={currency} />
     </div>
   );
 }
