@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import Button from "../ui/Button";
 import Link from "next/link";
 import getOrderPaths from "@/lib/orderPaths";
+import { ArrowRightIcon } from "@radix-ui/react-icons";
 
 type Props = {
   page: number;
@@ -133,12 +134,17 @@ function OrderList({ page, currency, storeId }: Props) {
 
         <Button
           type="button"
+          className="tracking-wide group"
           onClick={() => {
             setError("");
             setAttempt((previous) => previous + 1);
           }}
         >
           Try again
+          <ArrowRightIcon
+            className="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none"
+            aria-hidden="true"
+          />
         </Button>
       </section>
     );
