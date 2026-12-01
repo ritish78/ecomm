@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Button from "../ui/Button";
 import Link from "next/link";
+import getOrderPaths from "@/lib/orderPaths";
 
 type Props = {
   orderId: string;
   currency: string;
+  storeId?: string;
 };
 
 type OrderResponse = Partial<OrderDetails> & {
@@ -65,17 +67,18 @@ export default function OrderConfirmation(props: Props) {
 
   return (
     <ConfirmationComponent
-      key={`${currentUserId ?? "guest"}-${props.orderId}`}
+      key={`${currentUserId ?? "guest"}-${props.storeId ?? "customer"}-${props.orderId}`}
       {...props}
     />
   );
 }
 
-function ConfirmationComponent({ orderId, currency }: Props) {
+function ConfirmationComponent({ orderId, currency, storeId }: Props) {
   const router = useRouter();
   const [details, setDetails] = useState<OrderDetails | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const { apiPath, pagePath } = getOrderPaths();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -83,16 +86,19 @@ function ConfirmationComponent({ orderId, currency }: Props) {
     async function loadOrder() {
       try {
         const response = await apiFetch(
-          `/api/v1/orders/${encodeURIComponent(orderId)}`,
+          `${apiPath}/${encodeURIComponent(orderId)}`,
           { cache: "no-store", signal: controller.signal }
         );
 
         if (controller.signal.aborted) return;
 
         if (response.status === 401) {
-          router.replace(
-            `/login?redirect=${encodeURIComponent(`/orders/${orderId}`)}`
-          );
+          const returnUrl = `${pagePath}/${encodeURIComponent(orderId)}`;
+          router.replace(`/login?redirect=${encodeURIComponent(returnUrl)}`);
+        }
+
+        if (response.status === 403) {
+          throw new Error("You do not have permission to view this order!");
         }
 
         const data: OrderResponse = await response.json();
@@ -127,7 +133,7 @@ function ConfirmationComponent({ orderId, currency }: Props) {
     void loadOrder();
 
     return () => controller.abort();
-  }, [orderId, attempt, router]);
+  }, [orderId, attempt, router, apiPath, pagePath]);
 
   if (error) {
     return (
@@ -168,7 +174,7 @@ function ConfirmationComponent({ orderId, currency }: Props) {
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <header className="border-b-4 border-double border-(--brand) pb-6">
         <h1 className="font-display text-[clamp(36px,6vw,56px)] leading-tight font-[650]">
-          Order confirmation
+          {storeId ? "Store order" : "Order confirmation"}
         </h1>
 
         <p className="mt-2 text-sm">{order.storeName}</p>
@@ -179,7 +185,9 @@ function ConfirmationComponent({ orderId, currency }: Props) {
 
       <section className="mt-6 overflow-hidden rounded-[22px] border border-(--brand-border) bg-white">
         <div className="bg-(--brand-blue) px-5 py-4 sm:px-6">
-          <h2 className="font-display text-2xl font-[650]">Your order</h2>
+          <h2 className="font-display text-2xl font-[650]">
+            {storeId ? "Items to pack" : "Your order"}
+          </h2>
           <p className="mt-1 text-sm">
             Order status: <span className="capitalize">{order.status}</span>
             {" - "}
@@ -257,17 +265,20 @@ function ConfirmationComponent({ orderId, currency }: Props) {
       </section>
 
       <Link
-        href="/orders"
+        href={pagePath}
         className="mt-6 mr-5 inline-block text-sm font-semibold underline underline-offset-4"
       >
         View all orders
       </Link>
-      <Link
-        href="/cart"
-        className="mt-6 inline-block text-sm font-semibold underline underline-offset-4"
-      >
-        Return to cart
-      </Link>
+
+      {!storeId && (
+        <Link
+          href="/cart"
+          className="mt-6 inline-block text-sm font-semibold underline underline-offset-4"
+        >
+          Return to cart
+        </Link>
+      )}
     </div>
   );
 } 
