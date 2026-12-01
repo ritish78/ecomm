@@ -127,10 +127,17 @@ export function AuthNav({ storeId }: { storeId?: string }) {
           </span>
         </Link>
         {!isRestoring && storeId && (
-          <DeliverySettingsLink
-            key={`${user.id}-${storeId}`}
-            storeId={storeId}
-          />
+          <>
+            <StoreOrdersLink
+              key={`orders-${user.id}-${storeId}`}
+              storeId={storeId}
+            />
+
+            <DeliverySettingsLink
+              key={`${user.id}-${storeId}`}
+              storeId={storeId}
+            />
+          </>
         )}
 
         <Button
@@ -193,6 +200,59 @@ function DeliverySettingsLink({ storeId }: { storeId: string }) {
       <span className="flex items-center gap-2">
         <ArchiveIcon className="h-4 w-4" aria-hidden="true" />
         Delivery settings
+      </span>
+    </Link>
+  );
+}
+
+function StoreOrdersLink({ storeId }: { storeId: string }) {
+  const [canViewOrders, setCanViewOrders] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function checkPermission() {
+      try {
+        //we only neeed to check permission here because the menu
+        //does not need the orders
+        const response = await apiFetch(
+          `/api/v1/stores/${encodeURIComponent(storeId)}/orders-access`,
+          {
+            method: "HEAD",
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+
+        if (!controller.signal.aborted) {
+          setCanViewOrders(response.ok);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setCanViewOrders(false);
+        }
+      }
+    }
+
+    void checkPermission();
+
+    return () => controller.abort();
+  }, [storeId]);
+
+  if (!canViewOrders) return null;
+
+  return (
+    <Link
+      href="/store/orders"
+      className="store-nav-link"
+      onClick={(event) => {
+        const menu = event.currentTarget.closest("details");
+        if (menu) menu.open = false;
+      }}
+    >
+      <span className="flex items-center gap-2">
+        <ReaderIcon className="h-4 w-4" aria-hidden="true" />
+        Store orders
       </span>
     </Link>
   );

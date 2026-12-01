@@ -54,7 +54,7 @@ export default function OrderHistory(props: Props) {
 
 function OrderList({ page, currency, storeId }: Props) {
   const router = useRouter();
-  const { apiPath, pagePath } = getOrderPaths();
+  const { apiPath, pagePath } = getOrderPaths(storeId);
 
   const [orders, setOrders] = useState<OrdersPage | null>(null);
   const [error, setError] = useState("");

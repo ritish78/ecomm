@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import Button from "../ui/Button";
 import Link from "next/link";
 import getOrderPaths from "@/lib/orderPaths";
+import { ArrowRightIcon } from "@radix-ui/react-icons";
 
 type Props = {
   orderId: string;
@@ -78,7 +79,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
   const [details, setDetails] = useState<OrderDetails | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const { apiPath, pagePath } = getOrderPaths();
+  const { apiPath, pagePath } = getOrderPaths(storeId);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -143,12 +144,17 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
         </p>
         <Button
           type="button"
+          className="tracking-wide group"
           onClick={() => {
             setError("");
             setAttempt((previous) => previous + 1);
           }}
         >
           Reload order
+          <ArrowRightIcon
+            className="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none"
+            aria-hidden="true"
+          />
         </Button>
       </section>
     );
