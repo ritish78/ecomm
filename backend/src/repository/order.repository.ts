@@ -131,3 +131,13 @@ export const hasStoreOrders = async (tx: Tx, storeId: string) => {
 
   return Boolean(orderFromDatabase);
 };
+
+export const startProcessingOrder = async (tx: Tx, storeId: string, orderId: string) => {
+  const [orderFromDatabase] = await tx
+    .update(orders)
+    .set({ status: "processing", updatedAt: new Date() })
+    .where(and(eq(orders.storeId, storeId), eq(orders.id, orderId), eq(orders.status, "placed")))
+    .returning({ id: orders.id, status: orders.status });
+
+  return orderFromDatabase;
+};

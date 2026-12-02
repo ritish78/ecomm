@@ -25,6 +25,7 @@ export const PERMISSIONS = {
   STORE_REMOVE: "store:remove",
 
   STORE_ORDERS_VIEW: "store_orders:view",
+  STORE_ORDERS_UPDATE: "store_orders:update",
 
   USERS_DISABLE: "users:disable",
   USERS_REMOVE: "users:remove",

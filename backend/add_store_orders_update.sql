@@ -1,0 +1,1 @@
+INSERT INTO permission (key, description) VALUES ('store_orders:update', 'Update the orders of a store') ON CONFLICT (key) DO NOTHING;
