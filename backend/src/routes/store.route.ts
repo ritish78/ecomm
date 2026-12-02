@@ -41,7 +41,11 @@ import {
   updateProductVariantShippingFeeController,
   updateStoreShippingSettingsController,
 } from "../controller/shipping.controller";
-import { getStoreOrderByIdController, getStoreOrdersController } from "../controller/order.controller";
+import {
+  getStoreOrderByIdController,
+  getStoreOrdersController,
+  startProcessingOrderController,
+} from "../controller/order.controller";
 
 const router = Router();
 
@@ -209,5 +213,12 @@ router.get(
 router.head("/:storeId/orders-access", authenticate, requirePermission("store_orders:view"), (_req, res) => {
   res.set("Cache-Control", "private, no-store").sendStatus(204);
 });
+
+router.patch(
+  "/:storeId/orders/:orderId/start-processing",
+  authenticate,
+  requirePermission("store_orders:update"),
+  startProcessingOrderController,
+);
 
 export default router;

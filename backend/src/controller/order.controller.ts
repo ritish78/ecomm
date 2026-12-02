@@ -7,6 +7,7 @@ import {
   getOrdersService,
   getStoreOrderByIdService,
   getStoreOrdersService,
+  startProcessingOrderService,
 } from "../services/order.service";
 import isUuid from "../utils/isUuid";
 
@@ -142,6 +143,45 @@ export const getStoreOrderByIdController = async (req: Request, res: Response, n
     const result = await getStoreOrderByIdService(storeId, orderId, currentUserId);
 
     return res.status(200).send({ message: "Retrieved store order successfully!", ...result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @route                   /api/v1/stores/:storeId/orders/:orderId/start-processing
+ * @method                  PATCH
+ * @description             Start packing a placed order
+ * @access                  store_orders:update
+ */
+export const startProcessingOrderController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const currentUserId = req.user?.id;
+    const storeId = req.params.storeId as string;
+    const orderId = req.params.orderId as string;
+
+    if (!currentUserId) {
+      throw new AuthError("Not logged in! Please login to continue!");
+    }
+
+    if (!storeId || !isUuid(storeId)) {
+      throw new BadRequestError("Please provide correct store id!");
+    }
+
+    if (!orderId || !isUuid(orderId)) {
+      throw new BadRequestError("Please provide correct order id!");
+    }
+
+    const order = await startProcessingOrderService(storeId, orderId, currentUserId);
+
+    return res.status(200).send({
+      message: "Started processing the order!",
+      order,
+    });
   } catch (error) {
     next(error);
   }
