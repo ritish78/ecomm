@@ -110,12 +110,6 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
           throw new Error(data.message || "Could not load your order!");
         }
 
-        if (response.status === 401) {
-          const returnUrl = `${pagePath}/${encodeURIComponent(orderId)}`;
-          router.replace(`/login?redirect=${encodeURIComponent(returnUrl)}`);
-          return;
-        }
-
         const { order, items } = data;
 
         if (
@@ -283,11 +277,17 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
             details.canStartProcessing && (
               <Button
                 type="button"
-                className="mt-3"
+                className="mt-3 tracking-wide group"
                 disabled={isSaving}
                 onClick={startProcessing}
               >
                 {isSaving ? "Starting processing" : "Start processing"}
+                {!isSaving && (
+                  <ArrowRightIcon
+                    className="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none"
+                    aria-hidden="true"
+                  />
+                )}
               </Button>
             )}
         </div>
