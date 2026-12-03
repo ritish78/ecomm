@@ -20,6 +20,7 @@ type OrderResponse = Partial<OrderDetails> & {
 };
 
 type OrderDetails = {
+  canStartProcessing?: boolean;
   order: {
     id: string;
     storeName: string;
@@ -79,6 +80,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
   const [details, setDetails] = useState<OrderDetails | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
   const { apiPath, pagePath } = getOrderPaths(storeId);
 
   useEffect(() => {
@@ -108,6 +110,12 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
           throw new Error(data.message || "Could not load your order!");
         }
 
+        if (response.status === 401) {
+          const returnUrl = `${pagePath}/${encodeURIComponent(orderId)}`;
+          router.replace(`/login?redirect=${encodeURIComponent(returnUrl)}`);
+          return;
+        }
+
         const { order, items } = data;
 
         if (
@@ -120,7 +128,11 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
         }
 
         if (!controller.signal.aborted) {
-          setDetails({ order, items });
+          setDetails({
+            order,
+            items,
+            canStartProcessing: data.canStartProcessing === true,
+          });
         }
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -135,6 +147,72 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
 
     return () => controller.abort();
   }, [orderId, attempt, router, apiPath, pagePath]);
+
+  async function startProcessing() {
+    if (!storeId || !details?.canStartProcessing || isSaving) return;
+
+    setIsSaving(true);
+
+    try {
+      const response = await apiFetch(
+        `${apiPath}/${encodeURIComponent(orderId)}/start-processing`,
+        { method: "PATCH" }
+      );
+
+      if (response.status === 401) {
+        const returnUrl = `${pagePath}/${encodeURIComponent(orderId)}`;
+        router.replace(`/login?redirect=${encodeURIComponent(returnUrl)}`);
+        return;
+      }
+
+      if (response.status === 409) {
+        //another staff member might have already started packing this order
+        setDetails(null);
+        setAttempt((previous) => previous + 1);
+        return;
+      }
+
+      const data: {
+        order?: { id: string; status: string };
+        message?: string;
+      } = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Could not start processing this order!"
+        );
+      }
+
+      const updatedOrder = data.order;
+
+      if (
+        updatedOrder?.id !== orderId ||
+        updatedOrder.status !== "processing"
+      ) {
+        throw new Error(
+          "Could not confirm the order status. Please reload the order."
+        );
+      }
+
+      setDetails({
+        ...details,
+        canStartProcessing: false,
+        order: {
+          ...details.order,
+          status: updatedOrder.status,
+        },
+      });
+    } catch (error) {
+      setDetails(null);
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Please reload the order and try again."
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   if (error) {
     return (
@@ -194,11 +272,24 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
           <h2 className="font-display text-2xl font-[650]">
             {storeId ? "Items to pack" : "Your order"}
           </h2>
-          <p className="mt-1 text-sm">
+          <p role="status" className="mt-1 text-sm">
             Order status: <span className="capitalize">{order.status}</span>
             {" - "}
             Payment: <span className="capitalize">{order.paymentStatus}</span>
           </p>
+
+          {storeId &&
+            order.status === "placed" &&
+            details.canStartProcessing && (
+              <Button
+                type="button"
+                className="mt-3"
+                disabled={isSaving}
+                onClick={startProcessing}
+              >
+                {isSaving ? "Starting processing" : "Start processing"}
+              </Button>
+            )}
         </div>
 
         <div className="p-5 sm:p-6">
