@@ -13,4 +13,7 @@ WHERE r.name = 'owner'
   AND r.store_id IS NULL
 ON CONFLICT (role_id, permission_id) DO NOTHING;
 
+ALTER TYPE order_status
+ADD VALUE IF NOT EXISTS 'out_for_delivery' BEFORE 'completed';
+
 COMMIT;

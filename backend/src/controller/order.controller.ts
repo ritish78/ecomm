@@ -1,13 +1,13 @@
 import { Request, Response, NextFunction } from "express";
 import { AuthError, BadRequestError } from "../utils/error";
-import { createOrderSchema, filterOrdersSchema } from "../schema/order.schema";
+import { createOrderSchema, filterOrdersSchema, updateOrderStatusSchema } from "../schema/order.schema";
 import {
   createOrderService,
   getOrderByIdService,
   getOrdersService,
   getStoreOrderByIdService,
   getStoreOrdersService,
-  startProcessingOrderService,
+  updateOrderStatusService,
 } from "../services/order.service";
 import isUuid from "../utils/isUuid";
 
@@ -148,17 +148,52 @@ export const getStoreOrderByIdController = async (req: Request, res: Response, n
   }
 };
 
+// /**
+//  * @route                   /api/v1/stores/:storeId/orders/:orderId/start-processing
+//  * @method                  PATCH
+//  * @description             Start packing a placed order
+//  * @access                  store_orders:update
+//  */
+// export const startProcessingOrderController = async (
+//   req: Request,
+//   res: Response,
+//   next: NextFunction,
+// ) => {
+//   try {
+//     const currentUserId = req.user?.id;
+//     const storeId = req.params.storeId as string;
+//     const orderId = req.params.orderId as string;
+
+//     if (!currentUserId) {
+//       throw new AuthError("Not logged in! Please login to continue!");
+//     }
+
+//     if (!storeId || !isUuid(storeId)) {
+//       throw new BadRequestError("Please provide correct store id!");
+//     }
+
+//     if (!orderId || !isUuid(orderId)) {
+//       throw new BadRequestError("Please provide correct order id!");
+//     }
+
+//     const order = await startProcessingOrderService(storeId, orderId, currentUserId);
+
+//     return res.status(200).send({
+//       message: "Started processing the order!",
+//       order,
+//     });
+//   } catch (error) {
+//     next(error);
+//   }
+// };
+
 /**
- * @route                   /api/v1/stores/:storeId/orders/:orderId/start-processing
+ * @route                   /api/v1/stores/:storeId/orders/:orderId/status
  * @method                  PATCH
- * @description             Start packing a placed order
+ * @description             Update the delivery status of a store order
  * @access                  store_orders:update
  */
-export const startProcessingOrderController = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+export const updateOrderStatusController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const currentUserId = req.user?.id;
     const storeId = req.params.storeId as string;
@@ -176,12 +211,10 @@ export const startProcessingOrderController = async (
       throw new BadRequestError("Please provide correct order id!");
     }
 
-    const order = await startProcessingOrderService(storeId, orderId, currentUserId);
+    const { status } = updateOrderStatusSchema.parse(req.body);
+    const order = await updateOrderStatusService(storeId, orderId, currentUserId, status);
 
-    return res.status(200).send({
-      message: "Started processing the order!",
-      order,
-    });
+    return res.status(200).send({ message: "Updated the order status successfully!", order });
   } catch (error) {
     next(error);
   }

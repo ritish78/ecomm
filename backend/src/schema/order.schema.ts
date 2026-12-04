@@ -2,6 +2,7 @@ import z from "zod";
 import { formatMinorUnits, priceToMinorUnit } from "../utils/money";
 import { MAX_VARIANT_STOCK } from "../config/product";
 import { MAX_CART_ITEMS } from "../config/cart";
+import { orderStatusEnum } from "../models/order.model";
 
 const orderUuidSchema = z.uuid().transform((value) => value.toLowerCase());
 
@@ -57,5 +58,12 @@ export const filterOrdersSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const updateOrderStatusSchema = z
+  .object({
+    status: z.enum(orderStatusEnum.enumValues),
+  })
+  .strict();
+
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type FilterOrderInput = z.infer<typeof filterOrdersSchema>;
+export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;

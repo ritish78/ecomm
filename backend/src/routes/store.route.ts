@@ -44,7 +44,7 @@ import {
 import {
   getStoreOrderByIdController,
   getStoreOrdersController,
-  startProcessingOrderController,
+  updateOrderStatusController,
 } from "../controller/order.controller";
 
 const router = Router();
@@ -215,10 +215,10 @@ router.head("/:storeId/orders-access", authenticate, requirePermission("store_or
 });
 
 router.patch(
-  "/:storeId/orders/:orderId/start-processing",
+  "/:storeId/orders/:orderId/status",
   authenticate,
   requirePermission("store_orders:update"),
-  startProcessingOrderController,
+  updateOrderStatusController,
 );
 
 export default router;

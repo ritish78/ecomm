@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { Order, OrderAddressSnapshot } from "../models/order.model";
+import { Order, OrderAddressSnapshot, OrderStatus } from "../models/order.model";
 import { CreateOrderInput, FilterOrderInput } from "../schema/order.schema";
 import db from "../db";
 import {
@@ -14,6 +14,7 @@ import {
   getStoreCartItemsForOrder,
   lockOrderRequest,
   startProcessingOrder,
+  updateOrderStatus,
 } from "../repository/order.repository";
 import { ConflictError, NotFoundError, ServerError } from "../utils/error";
 import { findCartForUpdate, updateCartTimestamp } from "../repository/cart.repository";
@@ -32,6 +33,7 @@ import { calculateShippingFee } from "../utils/calculateShipping";
 import { createProductVariantHistory } from "../repository/productVariantHistory.repository";
 import { withStoreAuthorizationTransaction } from "./storeAuthorization.service";
 import { hasPlatformRoleInTransaction } from "../repository/platformMember.repository";
+import { allowedToChangeOrderStatusTo } from "../config/order";
 
 const toOrderResponse = (order: Order) => {
   //we are using request hash internally only
@@ -409,38 +411,72 @@ export const getStoreOrderByIdService = async (storeId: string, orderId: string,
     }
 
     const items = await getOrderItems(orderFromDatabase.id, tx);
+    const nextStatuses = allowedToChangeOrderStatusTo[orderFromDatabase.status];
 
     //we only show the button if this user can start packing the order
-    const canStartProcessing =
-      orderFromDatabase.status === "placed" &&
+    // const canStartProcessing =
+    //   orderFromDatabase.status === "placed" &&
+    //   ((await hasPlatformRoleInTransaction(tx, currentUserId, "admin")) ||
+    //     (await hasStorePermission(currentUserId, storeId, "store_orders:update", tx)));
+
+    //if the order is already delivered or cancelled, there are no more actions to show
+    const canUpdateOrder =
+      nextStatuses.length > 0 &&
       ((await hasPlatformRoleInTransaction(tx, currentUserId, "admin")) ||
         (await hasStorePermission(currentUserId, storeId, "store_orders:update", tx)));
 
     return {
       order: toOrderResponse(orderFromDatabase),
       items,
-      canStartProcessing,
+      allowedNextStatuses: canUpdateOrder ? nextStatuses : [],
     };
   });
 };
 
-export const startProcessingOrderService = async (
-  storeId: string,
-  orderId: string,
-  currentUserId: string,
-) => {
+//instead of just setting to processing, we are going to make another function (below)
+//to allow user to change the order status to more statuses
+// export const startProcessingOrderService = async (
+//   storeId: string,
+//   orderId: string,
+//   currentUserId: string,
+// ) => {
+//   return withStoreAuthorizationTransaction(currentUserId, storeId, "store_orders:update", async (tx) => {
+//     const order = await startProcessingOrder(tx, storeId, orderId);
+
+//     if (order) return order;
+
+//     //the order could belong to another store or its status might have changed
+//     const orderFromDatabase = await findOrderById(orderId, { storeId }, tx);
+
+//     if (!orderFromDatabase) {
+//       throw new NotFoundError("Order not found in this store!");
+//     }
+
+//     throw new ConflictError("Only a placed order can be moved to processing!");
+//   });
+// };
+
+export const updateOrderStatusService = async (storeId: string, orderId: string, currentUserId: string, nextStatus: OrderStatus) => {
   return withStoreAuthorizationTransaction(currentUserId, storeId, "store_orders:update", async (tx) => {
-    const order = await startProcessingOrder(tx, storeId, orderId);
-
-    if (order) return order;
-
-    //the order could belong to another store or its status might have changed
-    const orderFromDatabase = await findOrderById(orderId, { storeId }, tx);
+    const orderFromDatabase = await findOrderById(orderId, { storeId}, tx );
 
     if (!orderFromDatabase) {
       throw new NotFoundError("Order not found in this store!");
     }
 
-    throw new ConflictError("Only a placed order can be moved to processing!");
-  });
-};
+    //we then check the current status from the database because it might have changed
+    const currentStatus = orderFromDatabase.status;
+
+    if (!allowedToChangeOrderStatusTo[currentStatus].includes(nextStatus)) {
+      throw new ConflictError(`Can not change order status from ${currentStatus} to ${nextStatus}!`);
+    }
+
+    const order = await updateOrderStatus(tx, storeId, orderId, currentStatus, nextStatus);
+
+    if (!order) {
+      throw new ConflictError("The order status has changed! Please refresh the page and try again!");
+    }
+
+    return order;
+  })
+}
