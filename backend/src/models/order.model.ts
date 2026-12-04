@@ -13,7 +13,13 @@ import { index } from "drizzle-orm/pg-core";
 import { check } from "drizzle-orm/pg-core";
 import { InferSelectModel, sql } from "drizzle-orm";
 
-export const orderStatusEnum = pgEnum("order_status", ["placed", "processing", "completed", "cancelled"]);
+export const orderStatusEnum = pgEnum("order_status", [
+  "placed",
+  "processing",
+  "out_for_delivery",
+  "completed",
+  "cancelled",
+]);
 
 export const orderPaymentStatusEnum = pgEnum("order_payment_status", [
   "pending",
@@ -103,3 +109,4 @@ export const orders = pgTable(
 );
 
 export type Order = InferSelectModel<typeof orders>;
+export type OrderStatus = (typeof orderStatusEnum.enumValues)[number];

@@ -1,11 +1,10 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import db, { Tx } from "../db";
-import { orders } from "../models/order.model";
+import { orders, OrderStatus } from "../models/order.model";
 import { cartItems } from "../models/cartItem.model";
 import { productVariants } from "../models/productVariant.model";
 import { orderItems } from "../models/orderItem.model";
 import { FilterOrderInput } from "../schema/order.schema";
-import fi from "zod/v4/locales/fi.js";
 
 type OrderScope = { userId: string } | { storeId: string };
 
@@ -137,6 +136,26 @@ export const startProcessingOrder = async (tx: Tx, storeId: string, orderId: str
     .update(orders)
     .set({ status: "processing", updatedAt: new Date() })
     .where(and(eq(orders.storeId, storeId), eq(orders.id, orderId), eq(orders.status, "placed")))
+    .returning({ id: orders.id, status: orders.status });
+
+  return orderFromDatabase;
+};
+
+//in the above function, we are setting the status to "processing" only if the current status is "placed"
+//and when we want to make another status change, we need to create another function, so we
+//are making this function which can change the status from any current status to a
+//new status, but we will validate the allowed status changes in the service layer
+export const updateOrderStatus = async (
+  tx: Tx,
+  storeId: string,
+  orderId: string,
+  currentStatus: OrderStatus,
+  newStatus: OrderStatus,
+) => {
+  const [orderFromDatabase] = await tx
+    .update(orders)
+    .set({ status: newStatus, updatedAt: new Date() })
+    .where(and(eq(orders.storeId, storeId), eq(orders.id, orderId), eq(orders.status, currentStatus)))
     .returning({ id: orders.id, status: orders.status });
 
   return orderFromDatabase;
