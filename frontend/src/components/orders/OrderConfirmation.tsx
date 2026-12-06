@@ -3,7 +3,7 @@
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/authStore";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Button from "../ui/Button";
 import Link from "next/link";
 import getOrderPaths from "@/lib/orderPaths";
@@ -61,6 +61,29 @@ type OrderDetails = {
   }[];
 };
 
+const orderDialogMessages: Record<
+  OrderActionStatus,
+  { title: string; description: string }
+> = {
+  processing: {
+    title: "Start processing this order?",
+    description: "Confirm that you’re ready to start packing this order.",
+  },
+  out_for_delivery: {
+    title: "Mark this order as out for delivery?",
+    description: "Confirm that the driver has left with the customer’s order.",
+  },
+  completed: {
+    title: "Mark this order as delivered?",
+    description: "Confirm that the customer has received their groceries.",
+  },
+  cancelled: {
+    title: "Cancel this order?",
+    description:
+      "The customer will see this order as cancelled. This action cannot be undone.",
+  },
+};
+
 export default function OrderConfirmation(props: Props) {
   const isRestoring = useAuthStore((state) => state.isRestoring);
   const currentUserId = useAuthStore((state) => state.user?.id);
@@ -87,6 +110,9 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
+  const orderDialogRef = useRef<HTMLDialogElement>(null);
+  const [statusToConfirm, setStatusToConfirm] =
+    useState<OrderActionStatus | null>(null);
   const { apiPath, pagePath } = getOrderPaths(storeId);
 
   useEffect(() => {
@@ -150,7 +176,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
     return () => controller.abort();
   }, [orderId, attempt, router, apiPath, pagePath]);
 
-  async function updateOrderStatus(nextStatus: OrderActionStatus) {
+  function handleOrderActions(nextStatus: OrderActionStatus) {
     if (
       !storeId ||
       !details?.allowedNextStatuses?.includes(nextStatus) ||
@@ -160,9 +186,18 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
     }
 
     //we confirm that the customer received the order before marking it as delivered
+
+    setStatusToConfirm(nextStatus);
+    orderDialogRef.current?.showModal();
+
+    // void updateOrderStatus(nextStatus);
+  }
+
+  async function updateOrderStatus(nextStatus: OrderActionStatus) {
     if (
-      nextStatus === "completed" &&
-      !window.confirm("Has the customer received this order?")
+      !storeId ||
+      !details?.allowedNextStatuses?.includes(nextStatus) ||
+      isSaving
     ) {
       return;
     }
@@ -260,6 +295,63 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
           Order number: {order.id}
         </p>
       </header>
+      <dialog
+        ref={orderDialogRef}
+        aria-labelledby="order-dialog-title"
+        aria-describedby="order-dialog-description"
+        onClose={() => setStatusToConfirm(null)}
+        className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md overflow-hidden rounded-[22px] border border-(--brand-border) bg-white p-0 text-(--brand) shadow-xl backdrop:bg-black/45"
+      >
+        <div className="border-b border-(--brand-border) bg-(--brand-blue) px-5 py-4 sm:px-6">
+          <h2
+            id="order-dialog-title"
+            className="font-display text-2xl font-[650]"
+          >
+            {statusToConfirm && orderDialogMessages[statusToConfirm].title}
+          </h2>
+        </div>
+
+        <div className="p-5 sm:p-6">
+          <p id="order-dialog-description" className="text-sm leading-6">
+            {statusToConfirm &&
+              orderDialogMessages[statusToConfirm].description}
+          </p>
+
+          <div className="mt-5 grid gap-2 sm:grid-cols-[1fr_auto]">
+            <Button
+              type="button"
+              variant="secondary"
+              className="whitespace-nowrap"
+              onClick={() => orderDialogRef.current?.close()}
+            >
+              {statusToConfirm === "cancelled" ? "Keep order" : "Go back"}
+            </Button>
+
+            <Button
+              type="button"
+              variant={
+                statusToConfirm === "cancelled" ? "destructive" : "primary"
+              }
+              className="group tracking-wide"
+              disabled={isSaving || !statusToConfirm}
+              onClick={() => {
+                if (!statusToConfirm || isSaving) return;
+
+                orderDialogRef.current?.close();
+                void updateOrderStatus(statusToConfirm);
+              }}
+            >
+              <span className="inline-flex items-center justify-center gap-2 whitespace-nowrap">
+                {statusToConfirm && orderActionLabels[statusToConfirm]}
+                <ArrowRightIcon
+                  className="size-4 shrink-0 transition-transform group-hover:translate-x-1 motion-reduce:transform-none"
+                  aria-hidden="true"
+                />
+              </span>
+            </Button>
+          </div>
+        </div>
+      </dialog>
 
       <section className="mt-6 overflow-hidden rounded-[22px] border border-(--brand-border) bg-white">
         <div className="bg-(--brand-blue) px-5 py-4 sm:px-6">
@@ -282,7 +374,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
                 type="button"
                 className="mt-3 tracking-wide group"
                 disabled={isSaving}
-                onClick={() => void updateOrderStatus(nextStatus)}
+                onClick={() => handleOrderActions(nextStatus)}
               >
                 {isSaving ? "Saving" : orderActionLabels[nextStatus]}
 
