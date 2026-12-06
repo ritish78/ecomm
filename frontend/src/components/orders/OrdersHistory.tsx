@@ -8,6 +8,7 @@ import Button from "../ui/Button";
 import Link from "next/link";
 import getOrderPaths from "@/lib/orderPaths";
 import { ArrowRightIcon } from "@radix-ui/react-icons";
+import { getOrderStatusLabel } from "@/lib/orderStatus";
 
 type Props = {
   page: number;
@@ -213,7 +214,10 @@ function OrderList({ page, currency, storeId }: Props) {
               </div>
 
               <p className="mt-2 text-sm">
-                Order status: <span className="capitalize">{order.status}</span>
+                Order status:{" "}
+                <span className="capitalize">
+                  {getOrderStatusLabel(order.status)}
+                </span>
                 {" - "}
                 Payment:{" "}
                 <span className="capitalize">{order.paymentStatus}</span>

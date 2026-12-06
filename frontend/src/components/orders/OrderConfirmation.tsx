@@ -8,6 +8,11 @@ import Button from "../ui/Button";
 import Link from "next/link";
 import getOrderPaths from "@/lib/orderPaths";
 import { ArrowRightIcon } from "@radix-ui/react-icons";
+import {
+  getOrderStatusLabel,
+  orderActionLabels,
+  OrderActionStatus,
+} from "@/lib/orderStatus";
 
 type Props = {
   orderId: string;
@@ -20,7 +25,8 @@ type OrderResponse = Partial<OrderDetails> & {
 };
 
 type OrderDetails = {
-  canStartProcessing?: boolean;
+  // canStartProcessing?: boolean;
+  allowedNextStatuses?: OrderActionStatus[];
   order: {
     id: string;
     storeName: string;
@@ -98,6 +104,8 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
         if (response.status === 401) {
           const returnUrl = `${pagePath}/${encodeURIComponent(orderId)}`;
           router.replace(`/login?redirect=${encodeURIComponent(returnUrl)}`);
+
+          return;
         }
 
         if (response.status === 403) {
@@ -125,7 +133,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
           setDetails({
             order,
             items,
-            canStartProcessing: data.canStartProcessing === true,
+            allowedNextStatuses: data.allowedNextStatuses ?? [],
           });
         }
       } catch (error) {
@@ -142,15 +150,32 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
     return () => controller.abort();
   }, [orderId, attempt, router, apiPath, pagePath]);
 
-  async function startProcessing() {
-    if (!storeId || !details?.canStartProcessing || isSaving) return;
+  async function updateOrderStatus(nextStatus: OrderActionStatus) {
+    if (
+      !storeId ||
+      !details?.allowedNextStatuses?.includes(nextStatus) ||
+      isSaving
+    ) {
+      return;
+    }
+
+    //we confirm that the customer received the order before marking it as delivered
+    if (
+      nextStatus === "completed" &&
+      !window.confirm("Has the customer received this order?")
+    ) {
+      return;
+    }
 
     setIsSaving(true);
 
     try {
       const response = await apiFetch(
-        `${apiPath}/${encodeURIComponent(orderId)}/start-processing`,
-        { method: "PATCH" }
+        `${apiPath}/${encodeURIComponent(orderId)}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ status: nextStatus }),
+        }
       );
 
       if (response.status === 401) {
@@ -159,49 +184,24 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
         return;
       }
 
-      if (response.status === 409) {
-        //another staff member might have already started packing this order
-        setDetails(null);
-        setAttempt((previous) => previous + 1);
-        return;
+      if (!response.ok && response.status !== 409) {
+        const data: { message?: string } | null = await response
+          .json()
+          .catch(() => null);
+
+        throw new Error(data?.message || "Could not update the order status!");
       }
 
-      const data: {
-        order?: { id: string; status: string };
-        message?: string;
-      } = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Could not start processing this order!"
-        );
-      }
-
-      const updatedOrder = data.order;
-
-      if (
-        updatedOrder?.id !== orderId ||
-        updatedOrder.status !== "processing"
-      ) {
-        throw new Error(
-          "Could not confirm the order status. Please reload the order."
-        );
-      }
-
-      setDetails({
-        ...details,
-        canStartProcessing: false,
-        order: {
-          ...details.order,
-          status: updatedOrder.status,
-        },
-      });
+      //another staff member might have already updated the order
+      //we load the latest status and actions after a successful update or a 409
+      setDetails(null);
+      setAttempt((previous) => previous + 1);
     } catch (error) {
       setDetails(null);
       setError(
         error instanceof Error
           ? error.message
-          : "Please reload the order and try again."
+          : "Could not update the order status!"
       );
     } finally {
       setIsSaving(false);
@@ -267,21 +267,25 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
             {storeId ? "Items to pack" : "Your order"}
           </h2>
           <p role="status" className="mt-1 text-sm">
-            Order status: <span className="capitalize">{order.status}</span>
+            Order status:{" "}
+            <span className="capitalize">
+              {getOrderStatusLabel(order.status)}
+            </span>
             {" - "}
             Payment: <span className="capitalize">{order.paymentStatus}</span>
           </p>
 
           {storeId &&
-            order.status === "placed" &&
-            details.canStartProcessing && (
+            details.allowedNextStatuses?.map((nextStatus) => (
               <Button
+                key={nextStatus}
                 type="button"
                 className="mt-3 tracking-wide group"
                 disabled={isSaving}
-                onClick={startProcessing}
+                onClick={() => void updateOrderStatus(nextStatus)}
               >
-                {isSaving ? "Starting processing" : "Start processing"}
+                {isSaving ? "Saving" : orderActionLabels[nextStatus]}
+
                 {!isSaving && (
                   <ArrowRightIcon
                     className="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none"
@@ -289,7 +293,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
                   />
                 )}
               </Button>
-            )}
+            ))}
         </div>
 
         <div className="p-5 sm:p-6">
