@@ -58,11 +58,31 @@ export const filterOrdersSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const updateOrderStatusSchema = z
-  .object({
-    status: z.enum(orderStatusEnum.enumValues),
-  })
-  .strict();
+export const updateOrderStatusSchema = z.union([
+  //ordinary delivery updates only need the next status
+  z
+    .object({
+      status: z.enum(orderStatusEnum.enumValues).exclude(["cancelled"]),
+    })
+    .strict(),
+
+  //for these two statuses, the backend already knows how to handle the stock
+  z
+    .object({
+      status: z.literal("cancelled"),
+      expectedStatus: z.enum(["placed", "out_for_delivery"]),
+    })
+    .strict(),
+
+  //when the order is being packed, staff confirm whether the items can go back on sale
+  z
+    .object({
+      status: z.literal("cancelled"),
+      expectedStatus: z.literal("processing"),
+      restockItems: z.boolean(),
+    })
+    .strict(),
+]);
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type FilterOrderInput = z.infer<typeof filterOrdersSchema>;

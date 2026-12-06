@@ -19,7 +19,7 @@ export type ProductVariantHistoryEditInfo =
       quantityChange: number;
       resultingStock: number;
       requestId: string;
-      reason: CreateProductVariantStockAdjustmentInput["reason"] | "order";
+      reason: CreateProductVariantStockAdjustmentInput["reason"] | "order" | "order_cancelled";
       note?: string;
     };
 

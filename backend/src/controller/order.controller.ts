@@ -211,8 +211,8 @@ export const updateOrderStatusController = async (req: Request, res: Response, n
       throw new BadRequestError("Please provide correct order id!");
     }
 
-    const { status } = updateOrderStatusSchema.parse(req.body);
-    const order = await updateOrderStatusService(storeId, orderId, currentUserId, status);
+   const userInput = updateOrderStatusSchema.parse(req.body);
+   const order = await updateOrderStatusService(storeId, orderId, currentUserId, userInput);
 
     return res.status(200).send({ message: "Updated the order status successfully!", order });
   } catch (error) {

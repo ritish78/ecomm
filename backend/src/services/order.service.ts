@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Order, OrderAddressSnapshot, OrderStatus } from "../models/order.model";
-import { CreateOrderInput, FilterOrderInput } from "../schema/order.schema";
-import db from "../db";
+import { CreateOrderInput, FilterOrderInput, UpdateOrderStatusInput } from "../schema/order.schema";
+import db, { Tx } from "../db";
 import {
   createOrder,
   createOrderItems,
@@ -34,6 +34,7 @@ import { createProductVariantHistory } from "../repository/productVariantHistory
 import { withStoreAuthorizationTransaction } from "./storeAuthorization.service";
 import { hasPlatformRoleInTransaction } from "../repository/platformMember.repository";
 import { allowedToChangeOrderStatusTo } from "../config/order";
+import { MAX_VARIANT_STOCK } from "../config/product";
 
 const toOrderResponse = (order: Order) => {
   //we are using request hash internally only
@@ -433,6 +434,70 @@ export const getStoreOrderByIdService = async (storeId: string, orderId: string,
   });
 };
 
+async function restoreCancelledOrderStock(tx: Tx, storeId: string, orderId: string, currentUserId: string) {
+  const items = await getOrderItems(orderId, tx);
+
+  if (!items.length) {
+    throw new ServerError("Could not find the order items to restock!");
+  }
+
+  //we lock the products first and then their variants in the same order as checkout
+  const productIds = [...new Set(items.map((item) => item.productId))].sort();
+
+  for (const productId of productIds) {
+    const product = await findProductForUpdate(tx, productId);
+    const links = await getProductStoreLinksForUpdate(tx, productId);
+
+    if (!product || links.length !== 1 || links[0].storeId !== storeId) {
+      throw new ConflictError("An ordered product no longer belongs to this store!");
+    }
+  }
+
+  items.sort((firstItem, secondItem) =>
+    firstItem.productVariantId.localeCompare(secondItem.productVariantId),
+  );
+
+  for (const item of items) {
+    const variant = await findProductVariantForUpdate(tx, item.productId, item.productVariantId);
+
+    if (!variant) {
+      throw new ConflictError("Could not find the ordered variant to restock!");
+    }
+
+    //other orders might have been placed since checkout, so we use the current stock
+    const resultingStock = variant.stock + item.quantity;
+
+    if (resultingStock > MAX_VARIANT_STOCK) {
+      throw new ConflictError("Restoring this order would exceed the maximum variant stock!");
+    }
+
+    const adjustment = await createProductVariantHistory(tx, variant, currentUserId, {
+      storeId,
+      changeType: "stock_adjustment",
+      quantityChange: item.quantity,
+      resultingStock,
+      requestId: randomUUID(),
+      reason: "order_cancelled",
+      note: `Stock restored for cancelled order ${orderId}`,
+    });
+
+    if (!adjustment) {
+      throw new ServerError("Could not save the cancellation stock history!");
+    }
+
+    const updatedVariant = await updateProductVariantStockById(
+      tx,
+      item.productId,
+      variant.id,
+      resultingStock,
+    );
+
+    if (!updatedVariant) {
+      throw new ServerError("Could not restore the ordered variant stock!");
+    }
+  }
+}
+
 //instead of just setting to processing, we are going to make another function (below)
 //to allow user to change the order status to more statuses
 // export const startProcessingOrderService = async (
@@ -456,16 +521,26 @@ export const getStoreOrderByIdService = async (storeId: string, orderId: string,
 //   });
 // };
 
-export const updateOrderStatusService = async (storeId: string, orderId: string, currentUserId: string, nextStatus: OrderStatus) => {
+export const updateOrderStatusService = async (
+  storeId: string,
+  orderId: string,
+  currentUserId: string,
+  userInput: UpdateOrderStatusInput,
+) => {
   return withStoreAuthorizationTransaction(currentUserId, storeId, "store_orders:update", async (tx) => {
-    const orderFromDatabase = await findOrderById(orderId, { storeId}, tx );
+    const orderFromDatabase = await findOrderById(orderId, { storeId }, tx);
 
     if (!orderFromDatabase) {
       throw new NotFoundError("Order not found in this store!");
     }
 
-    //we then check the current status from the database because it might have changed
     const currentStatus = orderFromDatabase.status;
+    const nextStatus = userInput.status;
+
+    //the order might have left the store while the cancellation dialog was open
+    if (userInput.status === "cancelled" && currentStatus !== userInput.expectedStatus) {
+      throw new ConflictError("The order status has changed! Please review the order again!");
+    }
 
     if (!allowedToChangeOrderStatusTo[currentStatus].includes(nextStatus)) {
       throw new ConflictError(`Can not change order status from ${currentStatus} to ${nextStatus}!`);
@@ -477,6 +552,14 @@ export const updateOrderStatusService = async (storeId: string, orderId: string,
       throw new ConflictError("The order status has changed! Please refresh the page and try again!");
     }
 
+    if (
+      userInput.status === "cancelled" &&
+      (userInput.expectedStatus === "placed" ||
+        (userInput.expectedStatus === "processing" && userInput.restockItems))
+    ) {
+      await restoreCancelledOrderStock(tx, storeId, orderId, currentUserId);
+    }
+
     return order;
-  })
-}
+  });
+};

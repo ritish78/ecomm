@@ -113,6 +113,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
   const orderDialogRef = useRef<HTMLDialogElement>(null);
   const [statusToConfirm, setStatusToConfirm] =
     useState<OrderActionStatus | null>(null);
+  const [restockItems, setRestockItems] = useState(false);
   const { apiPath, pagePath } = getOrderPaths(storeId);
 
   useEffect(() => {
@@ -185,8 +186,9 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
       return;
     }
 
+    //we are goingt to ask our staff to confirm the condition of the items each time
+    setRestockItems(false);
     //we confirm that the customer received the order before marking it as delivered
-
     setStatusToConfirm(nextStatus);
     orderDialogRef.current?.showModal();
 
@@ -209,7 +211,16 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
         `${apiPath}/${encodeURIComponent(orderId)}/status`,
         {
           method: "PATCH",
-          body: JSON.stringify({ status: nextStatus }),
+          body: JSON.stringify({
+            status: nextStatus,
+            ...(nextStatus === "cancelled" && {
+              expectedStatus: details.order.status,
+            }),
+            ...(nextStatus === "cancelled" &&
+              details.order.status === "processing" && {
+                restockItems,
+              }),
+          }),
         }
       );
 
@@ -316,6 +327,36 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
             {statusToConfirm &&
               orderDialogMessages[statusToConfirm].description}
           </p>
+
+          {statusToConfirm === "cancelled" && (
+            <div className="mt-3 text-sm">
+              {order.status === "placed" && (
+                <p>The ordered quantities will be added back to stock.</p>
+              )}
+
+              {order.status === "processing" && (
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={restockItems}
+                    onChange={(event) => setRestockItems(event.target.checked)}
+                  />
+
+                  <span>
+                    All items are in the store and sellable. Add them back to
+                    stock. Leave unchecked to cancel without restocking.
+                  </span>
+                </label>
+              )}
+
+              {order.status === "out_for_delivery" && (
+                <p>
+                  Stock will stay deducted until the returned items are checked.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="mt-5 grid gap-2 sm:grid-cols-[1fr_auto]">
             <Button
