@@ -177,6 +177,15 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
     return () => controller.abort();
   }, [orderId, attempt, router, apiPath, pagePath]);
 
+  useEffect(() => {
+    const dialog = orderDialogRef.current;
+
+    //we open the dialog after the selected action and button style have been rendered
+    if (statusToConfirm && dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }, [statusToConfirm]);
+
   function handleOrderActions(nextStatus: OrderActionStatus) {
     if (
       !storeId ||
@@ -190,7 +199,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
     setRestockItems(false);
     //we confirm that the customer received the order before marking it as delivered
     setStatusToConfirm(nextStatus);
-    orderDialogRef.current?.showModal();
+    // orderDialogRef.current?.showModal();
 
     // void updateOrderStatus(nextStatus);
   }
@@ -515,4 +524,4 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
       )}
     </div>
   );
-} 
+}
