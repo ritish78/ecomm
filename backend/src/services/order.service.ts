@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { Order, OrderAddressSnapshot, OrderStatus } from "../models/order.model";
+import { Order, OrderAddressSnapshot } from "../models/order.model";
 import { CreateOrderInput, FilterOrderInput, UpdateOrderStatusInput } from "../schema/order.schema";
 import db, { Tx } from "../db";
 import {
@@ -11,10 +11,10 @@ import {
   findOrderByRequestId,
   getOrderItems,
   getOrders,
+  getOrderStatusHistory,
   getProductVariantsForOrder,
   getStoreCartItemsForOrder,
   lockOrderRequest,
-  startProcessingOrder,
   updateOrderStatus,
 } from "../repository/order.repository";
 import { ConflictError, NotFoundError, ServerError } from "../utils/error";
@@ -389,18 +389,25 @@ export const getOrdersService = async (currentUserId: string, filters: FilterOrd
 };
 
 export const getOrderByIdService = async (currentUserId: string, orderId: string) => {
-  const orderFromDatabase = await findOrderById(orderId, { userId: currentUserId });
+  return db.transaction(
+    async (tx) => {
+      const orderFromDatabase = await findOrderById(orderId, { userId: currentUserId }, tx);
 
-  if (!orderFromDatabase) {
-    throw new NotFoundError("Order of the provided id not found!");
-  }
+      if (!orderFromDatabase) {
+        throw new NotFoundError("Order of the provided id not found!");
+      }
 
-  const items = await getOrderItems(orderFromDatabase.id);
+      const items = await getOrderItems(orderId, tx);
+      const statusHistory = await getOrderStatusHistory(orderId, false, tx);
 
-  return {
-    order: toOrderResponse(orderFromDatabase),
-    items,
-  };
+      return {
+        order: toOrderResponse(orderFromDatabase),
+        items,
+        statusHistory,
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
 };
 
 export const getStoreOrdersService = async (
@@ -422,6 +429,7 @@ export const getStoreOrderByIdService = async (storeId: string, orderId: string,
     }
 
     const items = await getOrderItems(orderFromDatabase.id, tx);
+    const statusHistory = await getOrderStatusHistory(orderId, true, tx);
     const nextStatuses = allowedToChangeOrderStatusTo[orderFromDatabase.status];
 
     //we only show the button if this user can start packing the order
@@ -439,6 +447,7 @@ export const getStoreOrderByIdService = async (storeId: string, orderId: string,
     return {
       order: toOrderResponse(orderFromDatabase),
       items,
+      statusHistory,
       allowedNextStatuses: canUpdateOrder ? nextStatuses : [],
     };
   });
