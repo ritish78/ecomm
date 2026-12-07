@@ -5,6 +5,8 @@ import { cartItems } from "../models/cartItem.model";
 import { productVariants } from "../models/productVariant.model";
 import { orderItems } from "../models/orderItem.model";
 import { FilterOrderInput } from "../schema/order.schema";
+import { orderStatusHistory } from "../models/orderStatusHistory.model";
+import { users } from "../models/users.model";
 
 type OrderScope = { userId: string } | { storeId: string };
 
@@ -159,4 +161,40 @@ export const updateOrderStatus = async (
     .returning({ id: orders.id, status: orders.status });
 
   return orderFromDatabase;
+};
+
+export const addOrderStatusHistory = async (tx: Tx, entry: typeof orderStatusHistory.$inferInsert) => {
+  await tx.insert(orderStatusHistory).values(entry);
+};
+
+export const getOrderStatusHistory = async (orderId: string, includeUser: boolean, tx: Tx) => {
+  const fields = {
+    id: orderStatusHistory.id,
+    newStatus: orderStatusHistory.newStatus,
+    changedAt: orderStatusHistory.changedAt,
+  };
+
+  const condition = eq(orderStatusHistory.orderId, orderId);
+  const sort = [asc(orderStatusHistory.changedAt), asc(orderStatusHistory.id)];
+
+  //we only retrieve the user's name for the staff order page
+  if (includeUser) {
+    return tx
+      .select({
+        ...fields,
+        changedByName: sql<string | null>`
+          nullif(trim(concat_ws(' ', ${users.firstName}, ${users.lastName})), '')
+        `,
+      })
+      .from(orderStatusHistory)
+      .leftJoin(users, eq(users.id, orderStatusHistory.changedByUserId))
+      .where(condition)
+      .orderBy(...sort);
+  }
+
+  return tx
+    .select(fields)
+    .from(orderStatusHistory)
+    .where(condition)
+    .orderBy(...sort);
 };

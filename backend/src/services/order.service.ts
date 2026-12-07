@@ -3,6 +3,7 @@ import { Order, OrderAddressSnapshot, OrderStatus } from "../models/order.model"
 import { CreateOrderInput, FilterOrderInput, UpdateOrderStatusInput } from "../schema/order.schema";
 import db, { Tx } from "../db";
 import {
+  addOrderStatusHistory,
   createOrder,
   createOrderItems,
   deleteOrderedCartItems,
@@ -298,6 +299,15 @@ export const createOrderService = async (currentUserId: string, orderInfo: Creat
         throw new ServerError("The server could not create your order! Please try again later!");
       }
 
+      //we then add the history
+      await addOrderStatusHistory(tx, {
+        orderId: order.id,
+        previousStatus: null,
+        newStatus: "placed",
+        changedByUserId: currentUserId,
+        changedAt: order.createdAt,
+      });
+
       const items = await createOrderItems(
         tx,
         preparedItems.map((item) => ({
@@ -559,6 +569,14 @@ export const updateOrderStatusService = async (
     ) {
       await restoreCancelledOrderStock(tx, storeId, orderId, currentUserId);
     }
+
+    //adding the history of status
+    await addOrderStatusHistory(tx, {
+      orderId,
+      previousStatus: currentStatus,
+      newStatus: nextStatus,
+      changedByUserId: currentUserId,
+    });
 
     return order;
   });
