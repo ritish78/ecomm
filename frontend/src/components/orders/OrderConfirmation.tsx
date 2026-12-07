@@ -59,6 +59,12 @@ type OrderDetails = {
     unitPrice: string;
     lineTotal: string;
   }[];
+  statusHistory: {
+    id: number;
+    newStatus: string;
+    changedAt: string;
+    changedByName?: string | null;
+  }[];
 };
 
 const orderDialogMessages: Record<
@@ -146,13 +152,14 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
           throw new Error(data.message || "Could not load your order!");
         }
 
-        const { order, items } = data;
+        const { order, items, statusHistory } = data;
 
         if (
           !order ||
           order.id !== orderId ||
           !order.addressSnapshot ||
-          !Array.isArray(items)
+          !Array.isArray(items) ||
+          !Array.isArray(statusHistory)
         ) {
           throw new Error("Could not read your order details!");
         }
@@ -161,6 +168,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
           setDetails({
             order,
             items,
+            statusHistory,
             allowedNextStatuses: data.allowedNextStatuses ?? [],
           });
         }
@@ -493,6 +501,36 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
             </div>
           </dl>
         </div>
+      </section>
+
+      <section className="mt-5 rounded-[22px] border border-(--brand-border) bg-white p-5 sm:p-6">
+        <h2 className="font-display text-2xl font-[650]">Order history</h2>
+
+        <ol className="mt-4 space-y-4 border-l border-(--brand-border) pl-4">
+          {details.statusHistory.map((entry) => (
+            <li key={entry.id}>
+              <p className="font-semibold capitalize">
+                {getOrderStatusLabel(entry.newStatus)}
+              </p>
+
+              <time
+                dateTime={entry.changedAt}
+                className="text-sm text-(--brand-muted)"
+              >
+                {new Date(entry.changedAt).toLocaleString("en-AU", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </time>
+
+              {storeId && (
+                <p className="text-sm wrap-anywhere">
+                  By {entry.changedByName || "Unknown user"}
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section className="mt-5 rounded-[22px] border border-(--brand-border) bg-white p-5 sm:p-6">
