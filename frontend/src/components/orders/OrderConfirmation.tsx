@@ -108,6 +108,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
   const router = useRouter();
   const [details, setDetails] = useState<OrderDetails | null>(null);
   const [error, setError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const orderDialogRef = useRef<HTMLDialogElement>(null);
@@ -213,6 +214,7 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
       return;
     }
 
+    setActionMessage("");
     setIsSaving(true);
 
     try {
@@ -239,12 +241,22 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
         return;
       }
 
-      if (!response.ok && response.status !== 409) {
+      if (!response.ok) {
         const data: { message?: string } | null = await response
           .json()
           .catch(() => null);
 
-        throw new Error(data?.message || "Could not update the order status!");
+        if (response.status === 409) {
+          //we keep the reason visible when we reload the order
+          setActionMessage(
+            data?.message ||
+              "Could not update the order. Please review its current status."
+          );
+        } else {
+          throw new Error(
+            data?.message || "Could not update the order status!"
+          );
+        }
       }
 
       //another staff member might have already updated the order
@@ -305,6 +317,14 @@ function ConfirmationComponent({ orderId, currency, storeId }: Props) {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      {actionMessage && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl border border-[#dcc8cc] bg-[#fff0ed] px-4 py-3 text-sm text-[#a32135]"
+        >
+          {actionMessage}
+        </p>
+      )}
       <header className="border-b-4 border-double border-(--brand) pb-6">
         <h1 className="font-display text-[clamp(36px,6vw,56px)] leading-tight font-[650]">
           {storeId ? "Store order" : "Order confirmation"}
