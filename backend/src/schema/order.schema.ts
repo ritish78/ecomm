@@ -84,6 +84,11 @@ export const updateOrderStatusSchema = z.union([
     .strict(),
 ]);
 
+export const filterStoreOrdersSchema = filterOrdersSchema.extend({
+  status: z.enum(orderStatusEnum.enumValues).optional(),
+});
+
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type FilterOrderInput = z.infer<typeof filterOrdersSchema>;
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+export type FilterStoreOrdersInput = z.infer<typeof filterStoreOrdersSchema>;

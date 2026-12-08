@@ -1,6 +1,11 @@
 import { Request, Response, NextFunction } from "express";
 import { AuthError, BadRequestError } from "../utils/error";
-import { createOrderSchema, filterOrdersSchema, updateOrderStatusSchema } from "../schema/order.schema";
+import {
+  createOrderSchema,
+  filterOrdersSchema,
+  filterStoreOrdersSchema,
+  updateOrderStatusSchema,
+} from "../schema/order.schema";
 import {
   createOrderService,
   getOrderByIdService,
@@ -106,7 +111,7 @@ export const getStoreOrdersController = async (req: Request, res: Response, next
       throw new BadRequestError("Please provide correct store id!");
     }
 
-    const userInput = filterOrdersSchema.parse(req.query);
+    const userInput = filterStoreOrdersSchema.parse(req.query);
 
     const orders = await getStoreOrdersService(storeId, userInput, currentUserId);
 

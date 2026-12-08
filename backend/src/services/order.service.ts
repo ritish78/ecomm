@@ -1,6 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Order, OrderAddressSnapshot } from "../models/order.model";
-import { CreateOrderInput, FilterOrderInput, UpdateOrderStatusInput } from "../schema/order.schema";
+import {
+  CreateOrderInput,
+  FilterOrderInput,
+  FilterStoreOrdersInput,
+  UpdateOrderStatusInput,
+} from "../schema/order.schema";
 import db, { Tx } from "../db";
 import {
   addOrderStatusHistory,
@@ -412,7 +417,7 @@ export const getOrderByIdService = async (currentUserId: string, orderId: string
 
 export const getStoreOrdersService = async (
   storeId: string,
-  filters: FilterOrderInput,
+  filters: FilterStoreOrdersInput,
   currentUserId: string,
 ) => {
   return withStoreAuthorizationTransaction(currentUserId, storeId, "store_orders:view", async (tx) => {

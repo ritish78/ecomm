@@ -4,7 +4,7 @@ import { orders, OrderStatus } from "../models/order.model";
 import { cartItems } from "../models/cartItem.model";
 import { productVariants } from "../models/productVariant.model";
 import { orderItems } from "../models/orderItem.model";
-import { FilterOrderInput } from "../schema/order.schema";
+import { FilterOrderInput, FilterStoreOrdersInput } from "../schema/order.schema";
 import { orderStatusHistory } from "../models/orderStatusHistory.model";
 import { users } from "../models/users.model";
 
@@ -90,7 +90,7 @@ export const findOrderById = async (orderId: string, scope: OrderScope, tx?: Tx)
   return orderFromDatabase;
 };
 
-export const getOrders = async (scope: OrderScope, filters: FilterOrderInput, tx?: Tx) => {
+export const getOrders = async (scope: OrderScope, filters: FilterStoreOrdersInput, tx?: Tx) => {
   const database = tx ? tx : db;
 
   const ownerCondition =
@@ -110,7 +110,12 @@ export const getOrders = async (scope: OrderScope, filters: FilterOrderInput, tx
       updatedAt: orders.updatedAt,
     })
     .from(orders)
-    .where(ownerCondition)
+    .where(
+      and(
+        ownerCondition,
+        "storeId" in scope && filters.status ? eq(orders.status, filters.status) : undefined,
+      ),
+    )
     .orderBy(desc(orders.createdAt), desc(orders.id))
     .limit(filters.limit + 1)
     .offset((filters.page - 1) * filters.limit);

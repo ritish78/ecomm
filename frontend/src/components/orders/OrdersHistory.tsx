@@ -8,12 +8,18 @@ import Button from "../ui/Button";
 import Link from "next/link";
 import getOrderPaths from "@/lib/orderPaths";
 import { ArrowRightIcon } from "@radix-ui/react-icons";
-import { getOrderStatusLabel } from "@/lib/orderStatus";
+import {
+  getOrderListUrl,
+  getOrderStatusLabel,
+  storeOrderEmptyMessages,
+  StoreOrderStatus,
+} from "@/lib/orderStatus";
 
 type Props = {
   page: number;
   currency: string;
   storeId?: string;
+  status?: StoreOrderStatus;
 };
 
 type OrderSummary = {
@@ -48,13 +54,13 @@ export default function OrderHistory(props: Props) {
 
   return (
     <OrderList
-      key={`${currentUserId ?? "guest"}-${props.storeId ?? "customer"}-${props.page}`}
+      key={`${currentUserId ?? "guest"}-${props.storeId ?? "customer"}-${props.page}-${props.status ?? "all"}`}
       {...props}
     />
   );
 }
 
-function OrderList({ page, currency, storeId }: Props) {
+function OrderList({ page, currency, storeId, status }: Props) {
   const router = useRouter();
   const { apiPath, pagePath } = getOrderPaths(storeId);
 
@@ -67,7 +73,14 @@ function OrderList({ page, currency, storeId }: Props) {
 
     async function loadOrders() {
       try {
-        const response = await apiFetch(`${apiPath}?page=${page}&limit=10`, {
+        const query = new URLSearchParams({
+          page: String(page),
+          limit: "10",
+        });
+
+        if (status) query.set("status", status);
+
+        const response = await apiFetch(`${apiPath}?${query}`, {
           signal: controller.signal,
           cache: "no-store",
         });
@@ -75,7 +88,7 @@ function OrderList({ page, currency, storeId }: Props) {
         if (controller.signal.aborted) return;
 
         if (response.status === 401) {
-          const returnUrl = page === 1 ? pagePath : `${pagePath}?page=${page}`;
+          const returnUrl = getOrderListUrl(pagePath, page, status);
 
           router.replace(`/login?redirect=${encodeURIComponent(returnUrl)}`);
 
@@ -124,7 +137,7 @@ function OrderList({ page, currency, storeId }: Props) {
     void loadOrders();
 
     return () => controller.abort();
-  }, [page, attempt, router, apiPath, pagePath]);
+  }, [page, attempt, router, apiPath, pagePath, status]);
 
   if (error) {
     return (
@@ -174,18 +187,30 @@ function OrderList({ page, currency, storeId }: Props) {
       {orders.data.length === 0 ? (
         <section className="rounded-[22px] border border-(--brand-border) bg-white p-6">
           <h2 className="font-display text-2xl font-[650]">
-            {page === 1
-              ? storeId
-                ? "No orders have been placed with this store yet."
-                : "You have not placed an order yet."
-              : "No orders on this page."}
+            {page > 1
+              ? "No orders on this page."
+              : status
+                ? storeOrderEmptyMessages[status]
+                : storeId
+                  ? "No orders have been placed with this store yet."
+                  : "You have not placed an order yet."}
           </h2>
 
           <Link
-            href={page === 1 ? "/" : pagePath}
+            href={
+              page > 1
+                ? getOrderListUrl(pagePath, 1, status)
+                : status
+                  ? pagePath
+                  : "/"
+            }
             className="mt-4 inline-block font-semibold underline underline-offset-4"
           >
-            {page === 1 ? "Browse groceries" : "Back to first page"}
+            {page > 1
+              ? "Back to first page"
+              : status
+                ? "View all orders"
+                : "Browse groceries"}
           </Link>
         </section>
       ) : (
@@ -246,7 +271,7 @@ function OrderList({ page, currency, storeId }: Props) {
         >
           {page > 1 && (
             <Link
-              href={`${pagePath}?page=${page - 1}`}
+              href={getOrderListUrl(pagePath, page - 1, status)}
               className="font-semibold underline"
             >
               Previous
@@ -257,7 +282,7 @@ function OrderList({ page, currency, storeId }: Props) {
 
           {orders.hasMore && (
             <Link
-              href={`${pagePath}?page=${page + 1}`}
+              href={getOrderListUrl(pagePath, page + 1, status)}
               className="font-semibold underline"
             >
               Next
