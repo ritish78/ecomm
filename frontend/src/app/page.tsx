@@ -9,6 +9,7 @@ import BrandFlower from "@/components/ui/BrandFlower";
 import ProductCard, {
   type ProductSummary,
 } from "@/components/products/ProductCard";
+import { getStoreFrontProducts } from "@/lib/storeFrontProducts";
 
 type Props = {
   searchParams: Promise<{
@@ -107,7 +108,8 @@ export default async function Home({ searchParams }: Props) {
       ? requestedPage
       : 1;
 
-  const products = await getHomeProducts(keyword, page);
+  // const products = await getHomeProducts(keyword, page);
+  const products = await getStoreFrontProducts(keyword, page);
   const currency = process.env.STOREFRONT_CURRENCY || "AUD";
 
   return (

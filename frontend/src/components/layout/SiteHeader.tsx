@@ -1,16 +1,12 @@
 import Link from "next/link";
-import {
-  MagnifyingGlassIcon,
-  BackpackIcon,
-  CaretUpIcon,
-} from "@radix-ui/react-icons";
-
 import { siteConfig } from "@/config/siteConfig";
 import { MainNav } from "./MainNav";
 import { AuthNav } from "./AuthNav";
 import { MobileNav } from "./MobileNav";
 import BrandFlower from "../ui/BrandFlower";
 import { Icons } from "../ui/Icons";
+import { Suspense } from "react";
+import SearchProduct from "./SearchProduct";
 
 export default function SiteHeader() {
   return (
@@ -34,7 +30,7 @@ export default function SiteHeader() {
           </Link>
 
           {/* we will connect search when we build the product listing page */}
-          <div className="store-search">
+          {/* <div className="store-search">
             <MagnifyingGlassIcon
               className="h-5 w-5 shrink-0"
               aria-hidden="true"
@@ -46,7 +42,12 @@ export default function SiteHeader() {
               placeholder="Product search coming soon"
               disabled
             />
-          </div>
+          </div> */}
+          <Suspense
+            fallback={<div className="store-search" aria-hidden="true" />}
+          >
+            <SearchProduct />
+          </Suspense>
 
           <div className="store-header-actions">
             <AuthNav storeId={process.env.STOREFRONT_STORE_ID} />
