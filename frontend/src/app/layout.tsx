@@ -34,7 +34,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${fredoka.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${fredoka.variable} h-full antialiased scrollbar-gutter-stable`}
     >
       {/* I am using GSI widget to sign in. It sometimes throws this error
       [GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.
