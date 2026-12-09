@@ -12,7 +12,9 @@ export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
 
   const baseUrl =
-    process.env.BACKEND_API_URL ?? process.env.NEXT_PUBLIC_BACKEND_API_URL;
+    process.env.BACKEND_API_URL ??
+    process.env.BACKEND_INTERNAL_API ??
+    process.env.NEXT_PUBLIC_BACKEND_API_URL;
 
   const storeId = process.env.STOREFRONT_STORE_ID;
 

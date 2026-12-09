@@ -1,15 +1,29 @@
 "use client";
 
-import { MagnifyingGlassIcon } from "@radix-ui/react-icons";
+import { Cross2Icon, MagnifyingGlassIcon } from "@radix-ui/react-icons";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState } from "react";
 
 export default function SearchProduct() {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const keyword =
     pathname === "/search" ? searchParams.get("q")?.trim() || "" : "";
+
+  //when the user goes back to their search, we show the term from the url
+  return (
+    <SearchForm
+      key={`${pathname}?${searchParams.toString()}`}
+      keyword={keyword}
+    />
+  );
+}
+
+function SearchForm({ keyword }: { keyword: string }) {
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [searchTerm, setSearchTerm] = useState(keyword);
 
   return (
     <form
@@ -20,12 +34,11 @@ export default function SearchProduct() {
       onSubmit={(event) => {
         event.preventDefault();
 
-        const value = new FormData(event.currentTarget).get("q");
-
-        if (typeof value !== "string" || !value.trim()) return;
+        const value = searchTerm.trim();
+        if (!value) return;
 
         //a new search always starts on the first page
-        const params = new URLSearchParams({ q: value.trim() });
+        const params = new URLSearchParams({ q: value });
         router.push(`/search?${params}`);
       }}
     >
@@ -34,14 +47,29 @@ export default function SearchProduct() {
       </button>
 
       <input
-        key={pathname + searchParams.toString()}
+        ref={inputRef}
         type="search"
         name="q"
         aria-label="Search products"
         placeholder="Search groceries"
-        defaultValue={keyword}
+        value={searchTerm}
+        onChange={(event) => setSearchTerm(event.target.value)}
         required
       />
+
+      {searchTerm.length > 0 && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-(--brand) hover:bg-(--brand)/10"
+          onClick={() => {
+            setSearchTerm("");
+            inputRef.current?.focus();
+          }}
+        >
+          <Cross2Icon className="size-4" aria-hidden="true" />
+        </button>
+      )}
     </form>
   );
 }

@@ -1281,3 +1281,7 @@ input:focus-visible {
     font-size: 24px;
   }
 }
+
+.store-search input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
