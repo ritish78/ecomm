@@ -251,23 +251,44 @@ export const filterProducts = async (filters: FilterProductInput) => {
     );
   }
 
-  //now selecting if the filter is on product variants
-  const priceConditions = [];
+  // //now selecting if the filter is on product variants
+  // const priceConditions = [];
+
+  // if (minPrice !== undefined) {
+  //   priceConditions.push(
+  //     sql`MIN(${productVariants.price}) FILTER (WHERE ${availableVariantCondition}) >= ${minPrice}`,
+  //   );
+  // }
+
+  // if (maxPrice !== undefined) {
+  //   priceConditions.push(
+  //     sql`MAX(${productVariants.price}) FILTER (WHERE ${availableVariantCondition}) <= ${maxPrice}`,
+  //   );
+  // }
+
+  // const whereClause = and(...conditions);
+  // const havingClause = priceConditions.length > 0 ? and(...priceConditions) : undefined;
+
+  //a product could have multiple variants with different prices
+  //we only want to consider the variants that match the provided filters
+  if (filters.inStock === "true" || minPrice !== undefined || maxPrice !== undefined) {
+    conditions.push(availableVariantCondition);
+  }
+
+  //the same variant should satisfy both the price and stock filters
+  if (filters.inStock === "true") {
+    conditions.push(gt(productVariants.stock, 0));
+  }
 
   if (minPrice !== undefined) {
-    priceConditions.push(
-      sql`MIN(${productVariants.price}) FILTER (WHERE ${availableVariantCondition}) >= ${minPrice}`,
-    );
+    conditions.push(sql`${productVariants.price} >= ${minPrice}`);
   }
 
   if (maxPrice !== undefined) {
-    priceConditions.push(
-      sql`MAX(${productVariants.price}) FILTER (WHERE ${availableVariantCondition}) <= ${maxPrice}`,
-    );
+    conditions.push(sql`${productVariants.price} <= ${maxPrice}`);
   }
 
   const whereClause = and(...conditions);
-  const havingClause = priceConditions.length > 0 ? and(...priceConditions) : undefined;
 
   const orderByClause = (() => {
     switch (sort) {
@@ -325,7 +346,6 @@ export const filterProducts = async (filters: FilterProductInput) => {
     .leftJoin(productImages, eq(products.id, productImages.productId))
     .where(whereClause)
     .groupBy(products.id, brands.id, categories.id)
-    .having(havingClause)
     .orderBy(orderByClause, products.id)
     .limit(limit)
     .offset(offset);
@@ -338,7 +358,6 @@ export const filterProducts = async (filters: FilterProductInput) => {
     .leftJoin(productVariants, eq(products.id, productVariants.productId))
     .where(whereClause)
     .groupBy(products.id, brands.id, categories.id)
-    .having(havingClause)
     .as("filtered_products");
 
   const [{ total }] = await db.select({ total: sql<number>`COUNT(*)` }).from(totalQuery);
@@ -373,7 +392,7 @@ export const filterProducts = async (filters: FilterProductInput) => {
     totalPages: Math.ceil(Number(total) / limit),
     data,
   };
-};
+};;;;
 
 /**
  * @param {Tx} tx - database transaction or a database connection

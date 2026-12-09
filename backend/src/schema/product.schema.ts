@@ -1,19 +1,28 @@
 import { z } from "zod";
 import { PRODUCT_WEIGHT } from "../config/product";
 
-export const filterProductSchema = z.object({
-  keyword: z.string().optional(),
-  storeId: z.string().optional(),
-  categoryId: z.uuid().optional(),
-  brandId: z.uuid().optional(),
-  minPrice: z.coerce.number().min(0).optional(),
-  maxPrice: z.coerce.number().min(0).optional(),
-  page: z.coerce.number().min(1).default(1),
-  limit: z.coerce.number().min(1).max(100).default(12),
-  sort: z
-    .enum(["relevant", "price_asc", "price_desc", "name_asc", "name_desc", "newest", "oldest"])
-    .default("relevant"),
-});
+export const filterProductSchema = z
+  .object({
+    keyword: z.string().optional(),
+    storeId: z.string().optional(),
+    categoryId: z.uuid().optional(),
+    brandId: z.uuid().optional(),
+    minPrice: z.coerce.number().min(0).optional(),
+    maxPrice: z.coerce.number().min(0).optional(),
+    inStock: z.enum(["true", "false"]).optional(), //using enum of "true" and "false" instead of true/false because JS treats Boolean("false") as true
+    page: z.coerce.number().min(1).default(1),
+    limit: z.coerce.number().min(1).max(100).default(12),
+    sort: z
+      .enum(["relevant", "price_asc", "price_desc", "name_asc", "name_desc", "newest", "oldest"])
+      .default("relevant"),
+  })
+  .refine(
+    ({ minPrice, maxPrice }) => minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice,
+    {
+      path: ["maxPrice"],
+      error: "Maximum price must be greater than the minimum price!",
+    },
+  );
 
 export const createProductVariantSchema = z.object({
   weight: z.string().min(1, { error: "Please enter a valid weight!" }),
