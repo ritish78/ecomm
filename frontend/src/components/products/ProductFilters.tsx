@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRightIcon, Cross2Icon } from "@radix-ui/react-icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -31,10 +32,15 @@ export default function ProductFilters({
   const params = new URLSearchParams(query);
   const keyword = params.get("q") || "";
 
-  //when clearing the filters, we still want to keep the search keyword
-  const clearUrl = keyword
-    ? `/search?${new URLSearchParams({ q: keyword })}`
-    : "/search";
+  //we remove only the keyword and keep the remaining filters
+  function removeKeyword() {
+    const searchParams = new URLSearchParams(query);
+
+    searchParams.delete("q");
+    searchParams.delete("page");
+
+    router.push(searchParams.size ? `/search?${searchParams}` : "/search");
+  }
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[16rem_1fr]">
@@ -82,6 +88,24 @@ export default function ProductFilters({
             router.push(`/search?${searchParams}`);
           }}
         >
+          {keyword && (
+            <div className="grid gap-2">
+              <p className="font-medium">Search keyword</p>
+
+              <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-(--brand-border) bg-(--brand-blue) px-3 py-2">
+                <span className="min-w-0 wrap-anywhere">{keyword}</span>
+
+                <button
+                  type="button"
+                  aria-label="Remove search keyword"
+                  className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-(--brand) transition-colors hover:bg-(--brand)/10"
+                  onClick={removeKeyword}
+                >
+                  <Cross2Icon className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
           {(["categoryId", "brandId"] as const).map((name) => {
             const options = name === "categoryId" ? categories : brands;
 
@@ -148,13 +172,17 @@ export default function ProductFilters({
 
           <button
             type="submit"
-            className="brand-button mt-2 w-full tracking-wide"
+            className="brand-button mt-2 w-full tracking-wide group"
           >
             Apply filters
+            <ArrowRightIcon
+              className="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none"
+              aria-hidden="true"
+            />
           </button>
 
           <Link
-            href={clearUrl}
+            href="/search"
             onClick={(event) => {
               event.currentTarget.closest("form")?.reset();
             }}

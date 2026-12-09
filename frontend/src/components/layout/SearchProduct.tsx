@@ -35,11 +35,17 @@ function SearchForm({ keyword }: { keyword: string }) {
         event.preventDefault();
 
         const value = searchTerm.trim();
-        if (!value) return;
 
-        //a new search always starts on the first page
-        const params = new URLSearchParams({ q: value });
-        router.push(`/search?${params}`);
+        if (typeof value !== "string") return;
+
+        const params = new URLSearchParams();
+
+        //if the user does not provide a keyword, we display all groceries
+        if (value.trim()) {
+          params.set("q", value.trim());
+        }
+
+        router.push(params.size ? `/search?${params}` : "/search");
       }}
     >
       <button type="submit" aria-label="Search groceries" className="shrink-0">
@@ -54,7 +60,6 @@ function SearchForm({ keyword }: { keyword: string }) {
         placeholder="Search groceries"
         value={searchTerm}
         onChange={(event) => setSearchTerm(event.target.value)}
-        required
       />
 
       {searchTerm.length > 0 && (
