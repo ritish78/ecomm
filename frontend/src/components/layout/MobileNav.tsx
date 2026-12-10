@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { ChevronDownIcon, HamburgerMenuIcon } from "@radix-ui/react-icons";
 
 import type { NavGroup } from "@/config/siteConfig";
+import { useCurrentNavHref } from "@/lib/navigation";
 
 type Props = {
   items: NavGroup[];
 };
 
 export function MobileNav({ items }: Props) {
-  const pathname = usePathname();
+const currentHref = useCurrentNavHref();
 
   return (
     <details
@@ -40,13 +40,13 @@ export function MobileNav({ items }: Props) {
               <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
             </summary>
 
-            <div className="store-nav-panel">
+            <div className="store-nav-panel max-h-[55dvh] overflow-y-auto wrap-anywhere">
               {group.items.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
                   className="store-nav-link"
-                  aria-current={pathname === item.href ? "page" : undefined}
+                  aria-current={currentHref === item.href ? "page" : undefined}
                   onClick={(e) => {
                     const menu =
                       e.currentTarget.closest<HTMLDetailsElement>(

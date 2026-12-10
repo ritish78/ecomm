@@ -4,73 +4,40 @@ export const siteConfig = {
   mainNav: [
     {
       title: "Rice & Grains",
-      items: [
-        {
-          title: "All Rice & Grains",
-          href: "/products/rice-grains",
-          description: "Basmati, jasmine, taichin and more",
-        },
-        {
-          title: "Basmati Rice",
-          href: "/products/rice-grains/basmati",
-          description: "Premium long-grain basmati varieties",
-        },
-        {
-          title: "Beaten Rice (Chiura)",
-          href: "/products/rice-grains/chiura",
-          description: "Taichin, pahadi and terai chiura",
-        },
-        {
-          title: "Flour",
-          href: "/products/rice-grains/flour",
-          description: "Atta, maida, millet, buckwheat and more",
-        },
+      categorySlugs: [
+        "rice-grains",
+        "rice",
+        "basmati-rice",
+        "basmati",
+        "beaten-rice-chiura",
+        "chiura",
+        "flour",
       ],
+      items: [],
     },
     {
       title: "Lentils & Spices",
-      items: [
-        {
-          title: "All Lentils & Beans",
-          href: "/products/lentils-beans",
-          description: "Dal, chick peas, kidney beans and more",
-        },
-        {
-          title: "Spices & Masala",
-          href: "/products/spices",
-          description: "Whole and ground spices, masala blends",
-        },
-        {
-          title: "Oil & Ghee",
-          href: "/products/oil-ghee",
-          description: "Mustard oil, cow ghee and cooking oils",
-        },
+      categorySlugs: [
+        "lentils-beans",
+        "lentils",
+        "spices-masala",
+        "spices",
+        "oil-ghee",
       ],
+      items: [],
     },
     {
       title: "Snacks & Drinks",
-      items: [
-        {
-          title: "Noodles",
-          href: "/products/noodles",
-          description: "Wai Wai, Rara, Nongshim and more",
-        },
-        {
-          title: "Biscuits & Cookies",
-          href: "/products/biscuits",
-          description: "Britannia, Parle, Lotte and more",
-        },
-        {
-          title: "Confectionery",
-          href: "/products/confectionery",
-          description: "Candies, chocolates and sweets",
-        },
-        {
-          title: "Dairy",
-          href: "/products/dairy",
-          description: "Milk, yoghurt, paneer, juju dhau",
-        },
+      categorySlugs: [
+        "snacks",
+        "drinks",
+        "noodles",
+        "biscuits-cookies",
+        "biscuits",
+        "confectionery",
+        "dairy",
       ],
+      items: [],
     },
     {
       title: "About",
@@ -129,6 +96,49 @@ export const siteConfig = {
     },
   ],
 };
+
+export function getNavigationItems(
+  categories: {
+    id: string;
+    name: string;
+    slug?: string;
+  }[]
+): NavGroup[] {
+  const groceries: NavGroup = {
+    title: "Groceries",
+    items: [
+      {
+        title: "All groceries",
+        href: "/search",
+        description: "",
+      },
+    ],
+  };
+
+  //we copy the items so we can add categories without changing the config
+  const groups: NavGroup[] = siteConfig.mainNav.map(({ title, items }) => ({
+    title,
+    items: [...items],
+  }));
+
+  for (const category of categories) {
+    const index = siteConfig.mainNav.findIndex((group) =>
+      group.categorySlugs?.includes(category.slug ?? "")
+    );
+
+    //we still show new categories that have not been grouped yet
+    const group = groups[index] ?? groceries;
+
+    group.items.push({
+      title: category.name,
+      href: `/search?categoryId=${encodeURIComponent(category.id)}`,
+      description: "",
+    });
+  }
+
+  //if there are no items in a group, we do not display that group
+  return [groceries, ...groups.filter((group) => group.items.length > 0)];
+}
 
 export type SiteConfig = typeof siteConfig;
 export type NavItem = { title: string; href: string; description: string };

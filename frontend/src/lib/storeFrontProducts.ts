@@ -1,4 +1,5 @@
 import { ProductSummary } from "@/components/products/ProductCard";
+import { cache } from "react";
 
 type ProductResponse = {
   products: {
@@ -13,6 +14,7 @@ type ProductResponse = {
 type FilterOption = {
   id: string;
   name: string;
+  slug?: string;
 };
 
 const baseUrl =
@@ -21,17 +23,26 @@ const baseUrl =
   process.env.NEXT_PUBLIC_BACKEND_API_URL;
 
 //we retrieve the brands and categories to display them in the filters
-export async function getFilterOptions(type: "brands" | "categories") {
+//we retrieve the brands and categories to display them in the filters
+export const getFilterOptions = cache(async (type: "brands" | "categories") => {
   if (!baseUrl) return null;
 
   try {
-    const response = await fetch(
-      `${baseUrl.replace(/\/+$/, "")}/api/v1/${type}`,
-      {
-        cache: "no-store",
-        signal: AbortSignal.timeout(10000),
-      }
-    );
+    const url = new URL(`${baseUrl.replace(/\/+$/, "")}/api/v1/${type}`);
+
+    //we only want to show categories belonging to the configured store
+    if (type === "categories") {
+      const storeId = process.env.STOREFRONT_STORE_ID;
+
+      if (!storeId) return null;
+
+      url.searchParams.set("storeId", storeId);
+    }
+
+    const response = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
 
     if (!response.ok) return null;
 
@@ -41,15 +52,18 @@ export async function getFilterOptions(type: "brands" | "categories") {
 
     if (!Array.isArray(options)) return null;
 
-    //we only need the id and name for the dropdown
     return options
-      .map(({ id, name }) => ({ id, name }))
+      .map(({ id, name, slug }) => ({
+        id,
+        name,
+        slug,
+      }))
       .sort((a, b) => a.name.localeCompare(b.name));
   } catch (error) {
     console.error("Could not load product filters!", error);
     return null;
   }
-}  
+}); 
 
 export async function getStoreFrontProducts(
   keyword: string,
