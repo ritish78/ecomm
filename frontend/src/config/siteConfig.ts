@@ -9,6 +9,7 @@ export const siteConfig = {
         "rice",
         "basmati-rice",
         "basmati",
+        "beaten-rice",
         "beaten-rice-chiura",
         "chiura",
         "flour",
@@ -19,40 +20,30 @@ export const siteConfig = {
       title: "Lentils & Spices",
       categorySlugs: [
         "lentils-beans",
+        "lentils-and-beans",
         "lentils",
         "spices-masala",
+        "spices-and-masala",
         "spices",
-        "oil-ghee",
       ],
       items: [],
     },
     {
-      title: "Snacks & Drinks",
+      title: "Dairy & Oil",
+      categorySlugs: ["oil-ghee", "oil-and-ghee", "dairy"],
+      items: [],
+    },
+    {
+      title: "Noodles & Snacks",
       categorySlugs: [
-        "snacks",
-        "drinks",
         "noodles",
+        "snacks",
         "biscuits-cookies",
+        "biscuits-and-cookies",
         "biscuits",
         "confectionery",
-        "dairy",
       ],
       items: [],
-    },
-    {
-      title: "About",
-      items: [
-        {
-          title: "Our Store",
-          href: "/about",
-          description: "Who we are and where to find us",
-        },
-        {
-          title: "Contact Us",
-          href: "/contact",
-          description: "Get in touch with our team",
-        },
-      ],
     },
   ],
   footerNav: [
