@@ -6,7 +6,7 @@ import {
   getCategoryByIdService,
   updateCategoryService,
 } from "../services/categories.service";
-import { createCategorySchema } from "../schema/categories.schema";
+import { createCategorySchema, storeCategoriesSchema } from "../schema/categories.schema";
 
 /**
  * @route               /api/v1/categories
@@ -16,8 +16,13 @@ import { createCategorySchema } from "../schema/categories.schema";
  */
 export const getAllCategoriesController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const categories = await getAllCategoriesServices();
-    return res.status(200).send({ message: "Categories retrieved successfully!", categories });
+    const query = storeCategoriesSchema.parse(req.query);
+    const categories = await getAllCategoriesServices(query.storeId);
+
+    return res.status(200).send({
+      message: "Categories retrieved successfully!",
+      categories,
+    });
   } catch (error) {
     next(error);
   }

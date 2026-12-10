@@ -1,16 +1,32 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import db from "../db";
 import { categories } from "../models/categories.model";
 import { toSimpleSlug } from "../utils/toSlug";
+import { products } from "../models/products.model";
+import { storeProducts } from "../models/storeProducts.model";
 
 /**
- * @returns {Promise<Category[]>} - the retrieved categories from the database
+ * @param {string} [storeId] - limit categories to this store
  */
-export const getAllCategories = async () => {
-  const categoriesFromDatabase = await db.select().from(categories);
+export const getAllCategories = async (storeId?: string) => {
+  //if the store id is not provided, we retrieve all the categories
+  if (!storeId) {
+    return db.select().from(categories);
+  }
 
-  return categoriesFromDatabase;
-};
+  //we only show categories that have active products in this store
+  return db
+    .selectDistinct({
+      id: categories.id,
+      name: categories.name,
+      slug: categories.slug,
+    })
+    .from(categories)
+    .innerJoin(products, eq(products.categoryId, categories.id))
+    .innerJoin(storeProducts, eq(storeProducts.productId, products.id))
+    .where(and(eq(storeProducts.storeId, storeId), eq(products.isActive, true)))
+    .orderBy(categories.name);
+};;
 
 /**
  * @param {string} categoryId - id of the category to get

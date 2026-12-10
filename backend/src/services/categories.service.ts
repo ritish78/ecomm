@@ -10,10 +10,10 @@ import { ConflictError, NotFoundError } from "../utils/error";
 import { toSimpleSlug } from "../utils/toSlug";
 
 /**
- * @returns {Promise<Category[]>} - the retrieved categories from the database
+ * @param {string} [storeId] - limit categories to this store
  */
-export const getAllCategoriesServices = async () => {
-  return getAllCategories();
+export const getAllCategoriesServices = async (storeId?: string) => {
+  return getAllCategories(storeId);
 };
 
 /**
