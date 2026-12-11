@@ -68,7 +68,8 @@ export const getFilterOptions = cache(async (type: "brands" | "categories") => {
 export async function getStoreFrontProducts(
   keyword: string,
   page: number,
-  filters = new URLSearchParams()
+  filters = new URLSearchParams(),
+  limit = 8
 ) {
   const storeId = process.env.STOREFRONT_STORE_ID;
 
@@ -85,7 +86,7 @@ export async function getStoreFrontProducts(
 
     url.searchParams.set("storeId", storeId);
     url.searchParams.set("page", String(page));
-    url.searchParams.set("limit", "8");
+    url.searchParams.set("limit", String(limit));
     url.searchParams.set(
       "sort",
       filters.get("sort") || (keyword ? "relevant" : "newest")
