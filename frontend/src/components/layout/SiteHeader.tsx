@@ -15,6 +15,7 @@ import { MobileNav } from "./MobileNav";
 import BrandFlower from "../ui/BrandFlower";
 import { Icons } from "../ui/Icons";
 import SearchProduct from "./SearchProduct";
+import CartQuantityBadge from "../cart/CartQuantityBadge";
 
 export default function SiteHeader() {
   return (
@@ -48,12 +49,11 @@ export default function SiteHeader() {
 
             <Link
               href="/cart"
-              aria-label="View your cart"
               className="flex min-h-11 items-center gap-2 border-l border-white/30 pl-4 text-sm"
             >
               <Icons.cart className="h-6 w-6" aria-hidden="true" />
-
-              <span className="hidden sm:inline">Cart</span>
+              <span className="sr-only sm:not-sr-only">Cart</span>
+              <CartQuantityBadge />
             </Link>
           </div>
         </div>
