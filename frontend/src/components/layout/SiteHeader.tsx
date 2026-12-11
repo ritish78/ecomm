@@ -53,7 +53,9 @@ export default function SiteHeader() {
             >
               <Icons.cart className="h-6 w-6" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Cart</span>
-              <CartQuantityBadge />
+              <span className="inline-flex min-w-5 shrink-0 justify-center">
+                <CartQuantityBadge />
+              </span>
             </Link>
           </div>
         </div>

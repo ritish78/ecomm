@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button";
 import { apiFetch } from "@/lib/api";
 import { useAuthStore } from "@/store/authStore";
 import { ArrowRightIcon } from "@radix-ui/react-icons";
+import { refreshCartQuantity } from "@/store/cartStore";
 
 type Props = {
   storeId: string;
@@ -249,6 +250,7 @@ function CheckoutContent({
 
       if (response.ok && typeof data?.order?.id === "string") {
         sessionStorage.removeItem(storageKey);
+        refreshCartQuantity();
         router.replace(`/orders/${encodeURIComponent(data.order.id)}`);
         return;
       }

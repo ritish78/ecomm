@@ -10,6 +10,7 @@ import { Icons } from "../ui/Icons";
 import Link from "next/link";
 import CartItemCard from "./CartItemCard";
 import { ArrowRightIcon } from "@radix-ui/react-icons";
+import { refreshCartQuantity } from "@/store/cartStore";
 
 type Props = {
   currency: string;
@@ -155,6 +156,8 @@ function CartContent({ currency }: Props) {
 
         return;
       }
+
+      refreshCartQuantity();
 
       //the backend calculates the latest totals and checks availability again
       setIsLoading(true);

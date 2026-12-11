@@ -7,6 +7,7 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import { Icons } from "../ui/Icons";
 import { apiFetch } from "@/lib/api";
+import { refreshCartQuantity } from "@/store/cartStore";
 
 type ProductVariant = {
   id: string;
@@ -157,6 +158,7 @@ export default function ProductDetails({ product, currency }: Props) {
         return;
       }
 
+      refreshCartQuantity();
       setMessage(
         `Saved to your cart: ${requestedQuantity} x ${Number(
           selectedVariant.weight
