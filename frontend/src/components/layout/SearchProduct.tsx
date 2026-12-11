@@ -117,6 +117,7 @@ function SearchForm({ keyword }: { keyword: string }) {
         }
         placeholder="Search groceries"
         value={searchTerm}
+        onFocus={() => setShowSuggestions(term.length >= 2)}
         onBlur={closeSuggestions}
         onChange={(event) => {
           const value = event.target.value;
