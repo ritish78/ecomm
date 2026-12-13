@@ -5,6 +5,6 @@
 - Also has role based access control.
 
 
-<img width="2495" height="1960" alt="ecomm_with_orders_table" src="https://github.com/user-attachments/assets/84c3c299-ecf7-42b0-929a-5fc10a6ce1e6" />
+<img width="2495" height="2242" alt="ecomm_order_status_history_and_order_items" src="https://github.com/user-attachments/assets/c9aa3dfa-4544-4143-98c6-c427e767ff45" />
 
 
